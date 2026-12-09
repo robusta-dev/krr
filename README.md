@@ -295,7 +295,7 @@ krr simple
 Most helpful flags:
 
 - `--cpu-min` Sets the minimum recommended cpu value in millicores
-- `--mem-min` Sets the minimum recommended memory value in MB
+- `--mem-min` Sets the minimum recommended memory value in MiB
 - `--history_duration` The duration of the Prometheus history data to use (in hours)
 
 More specific information on Strategy Settings can be found using

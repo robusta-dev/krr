@@ -210,7 +210,19 @@ def load_commands() -> None:
                 memory_min_value: int = typer.Option(
                     100,
                     "--mem-min",
-                    help="Sets the minimum recommended memory value in MB.",
+                    help="Sets the minimum recommended memory value in MiB.",
+                    rich_help_panel="Recommendation Settings",
+                ),
+                cpu_round_increment: Optional[int] = typer.Option(
+                    None,
+                    "--cpu-round",
+                    help="Round up CPU recommendations to this increment in millicores. Omit for 1 millicore.",
+                    rich_help_panel="Recommendation Settings",
+                ),
+                memory_round_increment: Optional[int] = typer.Option(
+                    None,
+                    "--mem-round",
+                    help="Round up memory recommendations to this increment in MiB. Omit for 1 MiB.",
                     rich_help_panel="Recommendation Settings",
                 ),
                 max_workers: int = typer.Option(
@@ -390,6 +402,8 @@ def load_commands() -> None:
                         verbose=verbose,
                         cpu_min_value=cpu_min_value,
                         memory_min_value=memory_min_value,
+                        cpu_round_increment=cpu_round_increment,
+                        memory_round_increment=memory_round_increment,
                         quiet=quiet,
                         log_to_stderr=log_to_stderr,
                         width=width,
