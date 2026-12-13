@@ -21,3 +21,12 @@
 .idea/
 *.tmproj
 .vscode/
+# Local working files that are not part of the chart
+env/
+.env*
+.claude/
+tmp-*
+*generated_values*
+*.local.yaml
+*.local.json
+rendered-output.yaml

@@ -1,0 +1,8 @@
+# Only the paths the Dockerfile copies.
+*
+!*.py
+!dal/
+!resources/
+!requirements.txt
+**/__pycache__
+**/*.pyc

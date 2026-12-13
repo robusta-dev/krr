@@ -21,8 +21,10 @@ RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2
     unzip awscliv2.zip && \
 	./aws/install
 
-# Copy the rest of the application code
-COPY . .
+# Copy the application code
+COPY ./krr.py krr.py
+COPY ./robusta_krr/ robusta_krr/
+COPY ./intro.txt intro.txt
 
 # Run the application using 'poetry run krr simple'
 ENTRYPOINT ["python", "krr.py", "simple"]
