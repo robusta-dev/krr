@@ -114,6 +114,37 @@ def test_allow_glob_does_not_match_other_folders(tmp_path, chart):
     assert run("--root", str(chart / "chart"), "--allow", "charts/*.tgz", tgz).returncode == 1
 
 
+def test_dependency_archive_members_accepted_under_charts(tmp_path, chart):
+    dep = make_tar(tmp_path / "dep-1.0.0.tgz", ["dep/Chart.yaml", "dep/templates/a.yaml"])
+    tgz = make_tar(
+        tmp_path / "c.tgz",
+        ["chart/Chart.yaml", "chart/charts/dep/Chart.yaml", "chart/charts/dep/templates/a.yaml"],
+    )
+    assert run("--root", str(chart / "chart"), tgz).returncode == 1
+    r = run("--root", str(chart / "chart"), "--dependency", dep, tgz)
+    assert r.returncode == 0, r.stderr
+
+
+def test_file_missing_from_dependency_archive_fails(tmp_path, chart):
+    dep = make_tar(tmp_path / "dep-1.0.0.tgz", ["dep/Chart.yaml"])
+    tgz = make_tar(
+        tmp_path / "c.tgz", ["chart/charts/dep/Chart.yaml", "chart/charts/dep/notes.txt"]
+    )
+    r = run("--root", str(chart / "chart"), "--dependency", dep, tgz)
+    assert r.returncode == 1
+    assert "chart/charts/dep/notes.txt" in r.stderr
+    assert "chart/charts/dep/Chart.yaml" not in r.stderr
+
+
+def test_unreadable_dependency_archive_is_an_error(tmp_path, chart):
+    junk = tmp_path / "dep.tgz"
+    junk.write_bytes(b"not an archive")
+    tgz = make_tar(tmp_path / "c.tgz", ["chart/Chart.yaml"])
+    r = run("--root", str(chart / "chart"), "--dependency", str(junk), tgz)
+    assert r.returncode == 2
+    assert "dependency archive" in r.stderr
+
+
 def test_wheel_from_src_layout_needs_strip(tmp_path):
     repo = git_repo(tmp_path, ["src/pkg/__init__.py", "src/pkg/a.py"])
     whl = make_zip(

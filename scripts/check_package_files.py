@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Fail when a built package holds a file that git does not track.
 
-    check_package_files.py [--root DIR] [--strip PREFIX]... [--allow GLOB]... ARCHIVE...
+    check_package_files.py [--root DIR] [--strip PREFIX]... [--allow GLOB]...
+                           [--dependency CHART_ARCHIVE]... ARCHIVE...
 
 Each file in ARCHIVE must be a file git tracks under DIR (default: the current
 directory). Tar archives (.tgz, .tar.gz: Helm charts, sdists) have one top-level
 folder, which is dropped before comparing. --strip PREFIX also accepts a tracked
 path with PREFIX removed, for a wheel built from a src/ layout. --allow GLOB
-accepts files the build generates or downloads. Files the build always generates
-are accepted without --allow: a wheel's *.dist-info/, and the PKG-INFO and
-setup.py of an sdist (.tar.gz; Helm writes .tgz).
+accepts files the build generates or downloads. --dependency accepts the files of
+a Helm dependency archive, which helm package unpacks under charts/. Files the
+build always generates are accepted without --allow: a wheel's *.dist-info/, and
+the PKG-INFO and setup.py of an sdist (.tar.gz; Helm writes .tgz).
 """
 
 import argparse
@@ -54,6 +56,18 @@ def generated(path: str, name: str) -> bool:
     return path.endswith(".tar.gz") and name in ("PKG-INFO", "setup.py")
 
 
+def dependency_files(archives: Iterable[str]) -> Set[str]:
+    files = set()
+    for path in archives:
+        with tarfile.open(path, "r:*") as tf:
+            files |= {
+                posixpath.join("charts", posixpath.normpath(m.name))
+                for m in tf.getmembers()
+                if not m.isdir()
+            }
+    return files
+
+
 def unexpected_files(path: str, tracked: Set[str], allow: Iterable[str]) -> List[str]:
     allow = list(allow)
     bad = []
@@ -71,6 +85,7 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--root", default=".")
     parser.add_argument("--strip", action="append", default=[])
     parser.add_argument("--allow", action="append", default=[])
+    parser.add_argument("--dependency", action="append", default=[])
     parser.add_argument("archives", nargs="+")
     args = parser.parse_args(argv)
 
@@ -81,6 +96,11 @@ def main(argv: List[str]) -> int:
         return 2
     if not tracked:
         print(f"ERROR: git tracks no files in {args.root}", file=sys.stderr)
+        return 2
+    try:
+        tracked |= dependency_files(args.dependency)
+    except (OSError, tarfile.TarError) as e:
+        print(f"ERROR: cannot read a dependency archive: {e}", file=sys.stderr)
         return 2
 
     failed = False
