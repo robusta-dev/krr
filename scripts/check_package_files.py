@@ -8,8 +8,8 @@ directory). Tar archives (.tgz, .tar.gz: Helm charts, sdists) have one top-level
 folder, which is dropped before comparing. --strip PREFIX also accepts a tracked
 path with PREFIX removed, for a wheel built from a src/ layout. --allow GLOB
 accepts files the build generates or downloads. Files the build always generates
-are accepted without --allow: a wheel's *.dist-info/, and an sdist's PKG-INFO
-and setup.py.
+are accepted without --allow: a wheel's *.dist-info/, and the PKG-INFO and
+setup.py of an sdist (.tar.gz; Helm writes .tgz).
 """
 
 import argparse
@@ -51,7 +51,7 @@ def tracked_files(root: str, strip: Iterable[str]) -> Set[str]:
 def generated(path: str, name: str) -> bool:
     if zipfile.is_zipfile(path):
         return name.split("/", 1)[0].endswith(".dist-info")
-    return name in ("PKG-INFO", "setup.py")
+    return path.endswith(".tar.gz") and name in ("PKG-INFO", "setup.py")
 
 
 def unexpected_files(path: str, tracked: Set[str], allow: Iterable[str]) -> List[str]:

@@ -155,6 +155,15 @@ def test_sdist_generated_files_accepted(tmp_path):
     assert r.returncode == 0, r.stderr
 
 
+def test_chart_with_sdist_file_names_fails(tmp_path, chart):
+    tgz = make_tar(
+        tmp_path / "c.tgz", ["chart/Chart.yaml", "chart/PKG-INFO", "chart/setup.py"]
+    )
+    r = run("--root", str(chart / "chart"), tgz)
+    assert r.returncode == 1
+    assert "chart/PKG-INFO" in r.stderr and "chart/setup.py" in r.stderr
+
+
 def test_sdist_pkg_info_in_subfolder_is_not_generated(tmp_path):
     repo = git_repo(tmp_path, ["pkg/__init__.py"])
     sdist = make_tar(tmp_path / "s.tar.gz", ["pkg-1.0/pkg/PKG-INFO"])
