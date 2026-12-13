@@ -175,6 +175,14 @@ def test_dist_info_only_accepted_at_top_level_of_wheel(tmp_path):
     assert run("--root", str(repo), whl).returncode == 1
 
 
+def test_dist_info_named_file_is_not_generated(tmp_path):
+    repo = git_repo(tmp_path, ["pkg/__init__.py"])
+    whl = make_zip(tmp_path / "pkg.whl", ["pkg/__init__.py", "pkg-1.0.dist-info"])
+    r = run("--root", str(repo), whl)
+    assert r.returncode == 1
+    assert "pkg-1.0.dist-info" in r.stderr
+
+
 def test_sdist_generated_files_accepted(tmp_path):
     repo = git_repo(tmp_path, ["pyproject.toml", "README.md", "pkg/__init__.py"])
     sdist = make_tar(

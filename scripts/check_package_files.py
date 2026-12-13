@@ -52,7 +52,8 @@ def tracked_files(root: str, strip: Iterable[str]) -> Set[str]:
 
 def generated(path: str, name: str) -> bool:
     if zipfile.is_zipfile(path):
-        return name.split("/", 1)[0].endswith(".dist-info")
+        top, sep, _ = name.partition("/")
+        return bool(sep) and top.endswith(".dist-info")
     return path.endswith(".tar.gz") and name in ("PKG-INFO", "setup.py")
 
 
