@@ -549,7 +549,7 @@ def _send_scan_payload(
 
     logger.debug(f"Preparing to send scan payload. scan_id={scan_id}, to sink {named_sinks}, is_error={is_error}")
 
-    headers = {"Content-Type": "application/json", "X-API-Key": os.environ.get("RUNNER_API_KEY", "")}
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {os.environ.get('RUNNER_API_KEY', '')}"}
 
     if isinstance(start_time, datetime):
         logger.debug(f"Converting datetime to ISO format for scan_id={scan_id}")
