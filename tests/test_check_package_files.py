@@ -11,6 +11,7 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_package_files.py"
 _spec = importlib.util.spec_from_file_location("check_package_files", SCRIPT)
+assert _spec and _spec.loader
 cpf = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cpf)
 
@@ -71,9 +72,7 @@ def run_cli(*args):
 
 @pytest.fixture
 def chart(tmp_path):
-    return git_repo(
-        tmp_path, ["chart/Chart.yaml", "chart/values.yaml", "chart/templates/a.yaml"]
-    )
+    return git_repo(tmp_path, ["chart/Chart.yaml", "chart/values.yaml", "chart/templates/a.yaml"])
 
 
 def test_chart_with_only_tracked_files_passes(tmp_path, chart):
@@ -88,9 +87,7 @@ def test_chart_with_only_tracked_files_passes(tmp_path, chart):
 
 
 def test_chart_with_untracked_file_fails(tmp_path, chart):
-    tgz = make_tar(
-        tmp_path / "c.tgz", ["chart/Chart.yaml", "chart/my-values.yaml"]
-    )
+    tgz = make_tar(tmp_path / "c.tgz", ["chart/Chart.yaml", "chart/my-values.yaml"])
     r = run("--root", str(chart / "chart"), tgz)
     assert r.returncode == 1
     assert "chart/my-values.yaml" in r.stderr
@@ -127,13 +124,38 @@ def test_dependency_archive_members_accepted_under_charts(tmp_path, chart):
 
 def test_file_missing_from_dependency_archive_fails(tmp_path, chart):
     dep = make_tar(tmp_path / "dep-1.0.0.tgz", ["dep/Chart.yaml"])
-    tgz = make_tar(
-        tmp_path / "c.tgz", ["chart/charts/dep/Chart.yaml", "chart/charts/dep/notes.txt"]
-    )
+    tgz = make_tar(tmp_path / "c.tgz", ["chart/charts/dep/Chart.yaml", "chart/charts/dep/notes.txt"])
     r = run("--root", str(chart / "chart"), "--dependency", dep, tgz)
     assert r.returncode == 1
     assert "chart/charts/dep/notes.txt" in r.stderr
     assert "chart/charts/dep/Chart.yaml" not in r.stderr
+
+
+def test_archive_with_repeated_file_fails(tmp_path, chart):
+    names = ["chart/Chart.yaml", "chart/values.yaml", "chart/values.yaml"]
+    r = run("--root", str(chart / "chart"), make_tar(tmp_path / "c.tgz", names))
+    assert r.returncode == 1
+    assert "holds files more than once" in r.stderr
+    assert "chart/values.yaml" in r.stderr
+    assert "chart/Chart.yaml" not in r.stderr
+    assert "does not track" not in r.stderr
+
+
+def test_repeated_file_is_found_after_normalising_names(tmp_path, chart):
+    names = ["chart/values.yaml", "chart/./values.yaml", "chart/notes.txt"]
+    r = run("--root", str(chart / "chart"), make_tar(tmp_path / "c.tgz", names))
+    assert r.returncode == 1
+    assert "holds files more than once" in r.stderr
+    assert "does not track" in r.stderr and "chart/notes.txt" in r.stderr
+
+
+def test_dependency_folder_next_to_its_archive_fails(tmp_path, chart):
+    dep = make_tar(tmp_path / "dep-1.0.0.tgz", ["dep/Chart.yaml"])
+    names = ["chart/Chart.yaml", "chart/charts/dep/Chart.yaml", "chart/charts/dep/Chart.yaml"]
+    r = run("--root", str(chart / "chart"), "--dependency", dep, make_tar(tmp_path / "c.tgz", names))
+    assert r.returncode == 1
+    assert "chart/charts/dep/Chart.yaml" in r.stderr
+    assert "every file is tracked" not in r.stdout
 
 
 def test_unreadable_dependency_archive_is_an_error(tmp_path, chart):
@@ -187,17 +209,20 @@ def test_sdist_generated_files_accepted(tmp_path):
     repo = git_repo(tmp_path, ["pyproject.toml", "README.md", "pkg/__init__.py"])
     sdist = make_tar(
         tmp_path / "pkg-1.0.tar.gz",
-        ["pkg-1.0/pyproject.toml", "pkg-1.0/README.md", "pkg-1.0/pkg/__init__.py",
-         "pkg-1.0/PKG-INFO", "pkg-1.0/setup.py"],
+        [
+            "pkg-1.0/pyproject.toml",
+            "pkg-1.0/README.md",
+            "pkg-1.0/pkg/__init__.py",
+            "pkg-1.0/PKG-INFO",
+            "pkg-1.0/setup.py",
+        ],
     )
     r = run("--root", str(repo), sdist)
     assert r.returncode == 0, r.stderr
 
 
 def test_chart_with_sdist_file_names_fails(tmp_path, chart):
-    tgz = make_tar(
-        tmp_path / "c.tgz", ["chart/Chart.yaml", "chart/PKG-INFO", "chart/setup.py"]
-    )
+    tgz = make_tar(tmp_path / "c.tgz", ["chart/Chart.yaml", "chart/PKG-INFO", "chart/setup.py"])
     r = run("--root", str(chart / "chart"), tgz)
     assert r.returncode == 1
     assert "chart/PKG-INFO" in r.stderr and "chart/setup.py" in r.stderr

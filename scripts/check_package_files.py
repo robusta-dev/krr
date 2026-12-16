@@ -12,6 +12,9 @@ accepts files the build generates or downloads. --dependency accepts the files o
 a Helm dependency archive, which helm package unpacks under charts/. Files the
 build always generates are accepted without --allow: a wheel's *.dist-info/, and
 the PKG-INFO and setup.py of an sdist (.tar.gz; Helm writes .tgz).
+
+A file that ARCHIVE holds more than once fails the check too: helm package writes
+a dependency twice when its unpacked folder sits next to its archive in charts/.
 """
 
 import argparse
@@ -41,12 +44,12 @@ def archive_files(path: str) -> List[Tuple[str, str]]:
 
 
 def tracked_files(root: str, strip: Iterable[str]) -> Set[str]:
-    out = subprocess.run(
-        ["git", "-C", root, "ls-files", "-z"], check=True, capture_output=True
-    ).stdout.decode()
+    cmd = ["git", "-C", root, "ls-files", "-z"]
+    out = subprocess.run(cmd, check=True, capture_output=True).stdout.decode()
     tracked = {p for p in out.split("\0") if p}
     for prefix in strip:
-        tracked |= {p[len(prefix):] for p in tracked if p.startswith(prefix)}
+        n = len(prefix)
+        tracked |= {p[n:] for p in tracked if p.startswith(prefix)}
     return tracked
 
 
@@ -58,27 +61,42 @@ def generated(path: str, name: str) -> bool:
 
 
 def dependency_files(archives: Iterable[str]) -> Set[str]:
-    files = set()
+    files: Set[str] = set()
     for path in archives:
         with tarfile.open(path, "r:*") as tf:
-            files |= {
-                posixpath.join("charts", posixpath.normpath(m.name))
-                for m in tf.getmembers()
-                if not m.isdir()
-            }
+            names = [m.name for m in tf.getmembers() if not m.isdir()]
+        files |= {posixpath.join("charts", posixpath.normpath(n)) for n in names}
     return files
 
 
-def unexpected_files(path: str, tracked: Set[str], allow: Iterable[str]) -> List[str]:
-    allow = list(allow)
+def unexpected_files(
+    path: str,
+    files: Iterable[Tuple[str, str]],
+    tracked: Set[str],
+    allow: List[str],
+) -> List[str]:
     bad = []
-    for name, norm in archive_files(path):
+    for name, norm in files:
         if norm in tracked:
             continue
         if generated(path, norm) or any(fnmatch.fnmatchcase(norm, g) for g in allow):
             continue
         bad.append(name)
     return bad
+
+
+def repeated_files(files: Iterable[Tuple[str, str]]) -> List[str]:
+    seen: Set[str] = set()
+    repeated = []
+    for name, norm in files:
+        if norm in seen and name not in repeated:
+            repeated.append(name)
+        seen.add(norm)
+    return repeated
+
+
+def error(message: str) -> None:
+    print(f"ERROR: {message}", file=sys.stderr)
 
 
 def main(argv: List[str]) -> int:
@@ -93,35 +111,41 @@ def main(argv: List[str]) -> int:
     try:
         tracked = tracked_files(args.root, args.strip)
     except (OSError, subprocess.CalledProcessError) as e:
-        print(f"ERROR: cannot list the files git tracks in {args.root}: {e}", file=sys.stderr)
+        error(f"cannot list the files git tracks in {args.root}: {e}")
         return 2
     if not tracked:
-        print(f"ERROR: git tracks no files in {args.root}", file=sys.stderr)
+        error(f"git tracks no files in {args.root}")
         return 2
     try:
         tracked |= dependency_files(args.dependency)
     except (OSError, tarfile.TarError) as e:
-        print(f"ERROR: cannot read a dependency archive: {e}", file=sys.stderr)
+        error(f"cannot read a dependency archive: {e}")
         return 2
 
     failed = False
     for path in args.archives:
         try:
-            if not archive_files(path):
-                print(f"ERROR: {path} holds no files", file=sys.stderr)
-                failed = True
-                continue
-            bad = unexpected_files(path, tracked, args.allow)
+            files = archive_files(path)
         except (OSError, tarfile.TarError, zipfile.BadZipFile) as e:
-            print(f"ERROR: cannot read {path}: {e}", file=sys.stderr)
+            error(f"cannot read {path}: {e}")
             failed = True
             continue
-        if bad:
-            print(f"ERROR: {path} holds files that git does not track:", file=sys.stderr)
-            for name in bad:
-                print(f"  {name}", file=sys.stderr)
+        if not files:
+            error(f"{path} holds no files")
             failed = True
-        else:
+            continue
+        untracked = unexpected_files(path, files, tracked, args.allow)
+        problems = [
+            ("holds files that git does not track", untracked),
+            ("holds files more than once", repeated_files(files)),
+        ]
+        for problem, names in problems:
+            if names:
+                error(f"{path} {problem}:")
+                for name in names:
+                    print(f"  {name}", file=sys.stderr)
+                failed = True
+        if not any(names for _, names in problems):
             print(f"{path}: every file is tracked by git")
     return 1 if failed else 0
 
