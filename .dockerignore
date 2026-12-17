@@ -1,4 +1,4 @@
-# Only the paths Dockerfile and docker/aws.Dockerfile copy.
+# Only the paths the Dockerfile copies.
 *
 !requirements.txt
 !krr.py
