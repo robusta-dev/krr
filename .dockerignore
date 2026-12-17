@@ -1,16 +1,8 @@
-# .dockerignore
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-
-# Exclude development files
-.git
-.gitignore
-Dockerfile
-*.md
-.vscode
-
-# Exclude logs and cache
-logs/
-cache/
+# Only the paths Dockerfile and docker/aws.Dockerfile copy.
+*
+!requirements.txt
+!krr.py
+!robusta_krr/
+!intro.txt
+**/__pycache__
+**/*.pyc
