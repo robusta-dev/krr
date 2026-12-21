@@ -37,8 +37,8 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
         pip install --require-hashes --only-binary :all: -r .github/build-requirements.txt
+        pip install -r requirements.txt
 
     - name: Install dependancies (Linux)
       if: matrix.os == 'ubuntu-latest'
