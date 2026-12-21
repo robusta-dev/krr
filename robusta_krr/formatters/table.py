@@ -4,6 +4,7 @@ from typing import Any
 from rich.table import Table
 
 from robusta_krr.core.abstract import formatters
+from robusta_krr.core.integrations.kubernetes.aks import AKS_SYSTEM_POOL_MIN_NODES, AKS_SYSTEM_POOL_WARNING
 from robusta_krr.core.models.allocations import (
     format_recommendation_value,
     format_diff,
@@ -73,13 +74,20 @@ def table(result: Result) -> Table:
     :rtype: str
     """
 
+    caption = f"{result.score} points - {result.score_letter}"
+    if any(AKS_SYSTEM_POOL_WARNING in scan.object.warnings for scan in result.scans):
+        caption += (
+            f"\n[yellow]Warning: AKS system node pool(s) are at or below the {AKS_SYSTEM_POOL_MIN_NODES}-node "
+            "HA minimum floor; reducing pod requests may not lower node count or billing.[/yellow]"
+        )
+
     table = Table(
         show_header=True,
         header_style="bold magenta",
         title=f"\n{result.description}\n" if result.description else None,
         title_justify="left",
         title_style="",
-        caption=f"{result.score} points - {result.score_letter}",
+        caption=caption,
     )
 
     cluster_count = len(set(item.object.cluster for item in result.scans))

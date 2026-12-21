@@ -33,6 +33,7 @@ class LightweightJobInfo:
 
 
 from . import config_patch as _
+from .aks import extract_aks_system_node_pools, match_aks_system_pools
 
 logger = logging.getLogger("krr")
 
@@ -58,6 +59,8 @@ class ClusterLoader:
         self.__jobs_for_cronjobs: dict[str, list[V1Job]] = {}
         self.__jobs_loading_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.__namespaces: Union[list[str, None]] = None
+        self._aks_system_pools: dict[str, int] = {}
+        self._all_nodes_system: bool = False
 
     @property
     def namespaces(self) -> Union[list[str], Literal["*"]]:
@@ -106,7 +109,10 @@ class ClusterLoader:
         logger.debug(f"Namespaces: {self.namespaces}")
         logger.debug(f"Resources: {settings.resources}")
 
-        self.__hpa_list = await self._try_list_hpa()
+        self.__hpa_list, (self._aks_system_pools, self._all_nodes_system) = await asyncio.gather(
+            self._try_list_hpa(),
+            self._try_list_aks_system_pools(),
+        )
         workload_object_lists = await asyncio.gather(
             self._list_deployments(),
             self._list_rollouts(),
@@ -264,6 +270,7 @@ class ClusterLoader:
             annotations=annotations,
         )
         obj._api_resource = item
+        obj._aks_system_pools = match_aks_system_pools(item, kind, self._aks_system_pools, self._all_nodes_system)
         return obj
 
     def _should_list_resource(self, resource: str) -> bool:
@@ -792,6 +799,18 @@ class ClusterLoader:
                 "Be careful as this may lead to inaccurate results if object actually has HPA."
             )
             return {}
+
+    async def _try_list_aks_system_pools(self) -> tuple[dict[str, int], bool]:
+        try:
+            loop = asyncio.get_running_loop()
+            nodes = await loop.run_in_executor(self.executor, lambda: self.core.list_node(watch=False))
+            return extract_aks_system_node_pools(nodes.items)
+        except ApiException as e:
+            logger.debug(f"Could not list nodes in cluster {self.cluster} ({e.status}): {e.reason}")
+            return {}, False
+        except Exception as e:
+            logger.debug(f"Could not inspect node pools in cluster {self.cluster}: {e}")
+            return {}, False
 
 
 class KubernetesLoader:
