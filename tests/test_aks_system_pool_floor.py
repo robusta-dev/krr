@@ -291,3 +291,150 @@ def test_cluster_loader_handles_node_list_and_forbidden():
 
     with patch.object(loader.core, "list_node", side_effect=RuntimeError("boom")):
         assert asyncio.run(loader._try_list_aks_system_pools()) == ({}, False)
+
+
+def test_match_aks_system_pools_handles_items_key_shadowing():
+    pools = {"sys1": 2, "sys2": 3}
+    rollout = ObjectLikeDict(
+        {
+            "spec": {
+                "template": {
+                    "spec": {
+                        "nodeSelector": {
+                            "items": "worker",
+                            AKS_AGENTPOOL_LABEL: "sys1",
+                        }
+                    }
+                }
+            }
+        }
+    )
+    assert match_aks_system_pools(rollout, "Rollout", pools, False) == {"sys1": 2}
+
+
+def test_match_aks_system_pools_intersects_selector_and_affinity():
+    pools = {"sys1": 2, "sys2": 3}
+    affinity_term = SimpleNamespace(
+        match_expressions=[SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "userpool"])]
+    )
+    dep = _make_deployment(node_selector={AKS_SYSTEM_MODE_LABEL: "system"}, terms=[affinity_term])
+    assert match_aks_system_pools(dep, "Deployment", pools, False) == {"sys1": 2}
+
+
+def test_match_aks_system_pools_checks_all_strimzipodset_pods():
+    pools = {"sys1": 2, "sys2": 3}
+    both_system = ObjectLikeDict(
+        {
+            "spec": {
+                "pods": [
+                    {"spec": {"nodeSelector": {AKS_AGENTPOOL_LABEL: "sys1"}}},
+                    {"spec": {"nodeSelector": {AKS_AGENTPOOL_LABEL: "sys1"}}},
+                ]
+            }
+        }
+    )
+    mixed_pods = ObjectLikeDict(
+        {
+            "spec": {
+                "pods": [
+                    {"spec": {"nodeSelector": {AKS_AGENTPOOL_LABEL: "sys1"}}},
+                    {"spec": {"nodeSelector": {AKS_AGENTPOOL_LABEL: "userpool"}}},
+                ]
+            }
+        }
+    )
+    assert match_aks_system_pools(both_system, "StrimziPodSet", pools, False) == {"sys1": 2}
+    assert match_aks_system_pools(mixed_pods, "StrimziPodSet", pools, False) == {}
+
+
+def test_list_rollouts_uses_resolved_workload_ref_template():
+    _configure_krr()
+    loader = ClusterLoader()
+    loader._ClusterLoader__hpa_list = {}
+    loader._aks_system_pools = {"sys1": 2, "sys2": 3}
+    loader._all_nodes_system = False
+
+    rollout = ObjectLikeDict(
+        {
+            "metadata": {"name": "web-rollout", "namespace": "default"},
+            "spec": {"workloadRef": {"name": "web-deploy"}},
+        }
+    )
+    container = SimpleNamespace(name="web", resources=None)
+    deployment = SimpleNamespace(
+        spec=SimpleNamespace(
+            template=SimpleNamespace(
+                spec=SimpleNamespace(
+                    containers=[container],
+                    node_selector={AKS_AGENTPOOL_LABEL: "sys1"},
+                    affinity=None,
+                )
+            )
+        )
+    )
+
+    async def fake_list(*args, **kwargs):
+        return [rollout]
+
+    with (
+        patch.object(loader, "_list_namespaced_or_global_objects", side_effect=fake_list),
+        patch.object(loader.apps, "read_namespaced_deployment", return_value=deployment),
+    ):
+        objects = asyncio.run(loader._list_rollouts())
+
+    assert len(objects) == 1
+    assert objects[0]._aks_system_pools == {"sys1": 2}
+
+
+def test_list_all_groupedjobs_requires_all_members_confined():
+    _configure_krr()
+    loader = ClusterLoader()
+    loader._ClusterLoader__hpa_list = {}
+    loader._aks_system_pools = {"sys1": 2, "sys2": 3}
+    loader._all_nodes_system = False
+
+    def make_job(name, group, node_selector):
+        container = SimpleNamespace(name="worker", resources=None)
+        return SimpleNamespace(
+            metadata=SimpleNamespace(
+                name=name,
+                namespace="default",
+                labels={"app": group},
+                annotations=None,
+                owner_references=[],
+            ),
+            spec=SimpleNamespace(
+                template=SimpleNamespace(
+                    spec=SimpleNamespace(containers=[container], node_selector=node_selector, affinity=None)
+                )
+            ),
+        )
+
+    jobs = [
+        make_job("sys-job-1", "all-sys", {AKS_AGENTPOOL_LABEL: "sys1"}),
+        make_job("sys-job-2", "all-sys", {AKS_AGENTPOOL_LABEL: "sys1"}),
+        make_job("mix-job-1", "mixed", {AKS_AGENTPOOL_LABEL: "sys1"}),
+        make_job("mix-job-2", "mixed", {AKS_AGENTPOOL_LABEL: "userpool"}),
+    ]
+
+    async def fake_batched(*args, **kwargs):
+        return jobs, None
+
+    mock_settings = SimpleNamespace(
+        job_grouping_labels=["app"],
+        job_grouping_limit=10,
+        discovery_job_max_batches=5,
+        discovery_job_batch_size=100,
+        resources="*",
+        namespaces="*",
+    )
+
+    with (
+        patch("robusta_krr.core.integrations.kubernetes.settings", mock_settings),
+        patch.object(loader, "_list_namespaced_or_global_objects_batched", side_effect=fake_batched),
+    ):
+        objects = asyncio.run(loader._list_all_groupedjobs())
+
+    by_name = {obj.name: obj for obj in objects}
+    assert by_name["app=all-sys"]._aks_system_pools == {"sys1": 2}
+    assert by_name["app=mixed"]._aks_system_pools == {}

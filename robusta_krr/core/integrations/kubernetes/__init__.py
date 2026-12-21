@@ -27,13 +27,14 @@ from robusta_krr.utils.object_like_dict import ObjectLikeDict
 class LightweightJobInfo:
     """Lightweight job object containing only the fields needed for GroupedJob processing."""
 
-    def __init__(self, name: str, namespace: str):
+    def __init__(self, name: str, namespace: str, aks_system_pools: Optional[dict[str, int]] = None):
         self.name = name
         self.namespace = namespace
+        self.aks_system_pools = dict(aks_system_pools) if aks_system_pools else {}
 
 
 from . import config_patch as _
-from .aks import extract_aks_system_node_pools, match_aks_system_pools
+from .aks import combine_aks_pool_matches, extract_aks_system_node_pools, match_aks_system_pools
 
 logger = logging.getLogger("krr")
 
@@ -451,6 +452,7 @@ class ClusterLoader:
                         namespace=item.metadata.namespace, name=workloadRef.name
                     ),
                 )
+                item._resolved_template = ret.spec.template
                 return ret.spec.template.spec.containers
 
             return []
@@ -650,6 +652,9 @@ class ClusterLoader:
                             or not self._is_job_grouped(job)
                         ):
                             continue
+                        job_aks_pools = match_aks_system_pools(
+                            job, "Job", self._aks_system_pools, self._all_nodes_system
+                        )
                         for label_name in settings.job_grouping_labels:
                             if label_name not in job.metadata.labels:
                                 continue
@@ -657,7 +662,9 @@ class ClusterLoader:
                             label_value = job.metadata.labels[label_name]
                             group_key = f"{label_name}={label_value}"
                             lightweight_job = LightweightJobInfo(
-                                name=job.metadata.name, namespace=job.metadata.namespace
+                                name=job.metadata.name,
+                                namespace=job.metadata.namespace,
+                                aks_system_pools=job_aks_pools,
                             )
                             # Store lightweight job info only for grouped jobs
                             grouped_jobs[group_key].append(lightweight_job)
@@ -684,6 +691,7 @@ class ClusterLoader:
 
             for namespace, namespace_jobs in jobs_by_namespace.items():
                 limited_jobs = namespace_jobs[: settings.job_grouping_limit]
+                group_aks_pools = combine_aks_pool_matches(job.aks_system_pools for job in limited_jobs)
 
                 container_names = set()
                 for container in template_job.spec.template.spec.containers:
@@ -703,6 +711,7 @@ class ClusterLoader:
 
                         grouped_job.name = group_name
                         grouped_job.namespace = namespace
+                        grouped_job._aks_system_pools = dict(group_aks_pools)
                         grouped_job._api_resource._grouped_jobs = limited_jobs
                         grouped_job._api_resource._label_filter = group_name
 

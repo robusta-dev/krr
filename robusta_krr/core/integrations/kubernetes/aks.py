@@ -4,6 +4,8 @@ import logging
 import math
 from typing import TYPE_CHECKING, Any, Iterable, Optional
 
+from robusta_krr.utils.object_like_dict import ObjectLikeDict
+
 if TYPE_CHECKING:
     from robusta_krr.core.models.result import ResourceScan
 
@@ -28,10 +30,13 @@ def _get_attr(obj: Any, snake: str, camel: Optional[str] = None) -> Any:
 def _as_dict(mapping: Any) -> dict[str, Any]:
     if mapping is None:
         return {}
+    if isinstance(mapping, ObjectLikeDict):
+        return dict(mapping.__dict__)
     if isinstance(mapping, dict):
         return mapping
-    if hasattr(mapping, "items"):
-        return dict(mapping.items())
+    items_fn = getattr(mapping, "items", None)
+    if callable(items_fn):
+        return dict(items_fn())
     return {}
 
 
@@ -56,22 +61,38 @@ def extract_aks_system_node_pools(nodes: Iterable[Any]) -> tuple[dict[str, int],
     return system_pools, all_nodes_system
 
 
-def _get_pod_spec(item: Any, kind: str) -> Any:
+def combine_aks_pool_matches(matches: Iterable[dict[str, int]]) -> dict[str, int]:
+    """Combine system-pool matches across multiple pods/jobs; return {} if any member is unconfined."""
+    match_list = list(matches)
+    if not match_list or any(not match for match in match_list):
+        return {}
+    return {pool: count for match in match_list for pool, count in match.items()}
+
+
+def _get_pod_specs(item: Any, kind: str) -> list[Any]:
     spec = getattr(item, "spec", None)
     if kind == "CronJob":
         job_template = _get_attr(spec, "job_template", "jobTemplate")
         spec = getattr(job_template, "spec", None)
     elif kind == "StrimziPodSet":
-        pods = getattr(spec, "pods", None)
-        return getattr(pods[0], "spec", None) if pods else None
+        pods = list(getattr(spec, "pods", None) or [])
+        return [getattr(pod, "spec", None) for pod in pods]
 
     template = getattr(spec, "template", None)
-    return getattr(template, "spec", None)
+    if template is None:
+        template = getattr(item, "_resolved_template", None)
+    return [getattr(template, "spec", None)]
 
 
-def _match_term_pools(term: Any, system_pool_names: set[str]) -> Optional[set[str]]:
-    expressions = _get_attr(term, "match_expressions", "matchExpressions") or []
-    matched: Optional[set[str]] = None
+def _match_term_pools(
+    term: Any,
+    candidate_pools: set[str],
+    allows_non_system: bool,
+    system_pool_names: set[str],
+) -> tuple[set[str], bool]:
+    expressions = list(_get_attr(term, "match_expressions", "matchExpressions") or [])
+    term_pools = set(candidate_pools)
+    term_allows_non_system = allows_non_system
 
     for expr in expressions:
         key = getattr(expr, "key", None)
@@ -79,17 +100,72 @@ def _match_term_pools(term: Any, system_pool_names: set[str]) -> Optional[set[st
         values = set(getattr(expr, "values", None) or [])
 
         if key == AKS_SYSTEM_MODE_LABEL:
-            if operator == "In" and values == {"system"}:
-                matched = set(system_pool_names) if matched is None else matched & system_pool_names
-            elif operator == "In":
-                return None
+            if operator == "In":
+                if "system" not in values:
+                    term_pools = set()
+                if values <= {"system"}:
+                    term_allows_non_system = False
+            elif operator == "NotIn" and "system" in values:
+                term_pools = set()
+            elif operator == "DoesNotExist":
+                term_pools = set()
         elif key in (AKS_AGENTPOOL_LABEL, AKS_LEGACY_AGENTPOOL_LABEL):
-            if operator == "In" and values and values.issubset(system_pool_names):
-                matched = values if matched is None else matched & values
-            elif operator == "In":
-                return None
+            if operator == "In":
+                term_pools &= values
+                if values <= system_pool_names:
+                    term_allows_non_system = False
+            elif operator == "NotIn":
+                term_pools -= values
 
-    return matched or None
+    return term_pools, term_allows_non_system
+
+
+def _match_pod_spec_pools(
+    pod_spec: Any,
+    system_pools: dict[str, int],
+    all_nodes_system: bool,
+) -> dict[str, int]:
+    system_pool_names = set(system_pools)
+    candidate_pools = set(system_pool_names)
+    allows_non_system = not all_nodes_system
+
+    node_selector = _as_dict(_get_attr(pod_spec, "node_selector", "nodeSelector"))
+
+    mode = node_selector.get(AKS_SYSTEM_MODE_LABEL)
+    if mode is not None:
+        if mode != "system":
+            return {}
+        allows_non_system = False
+
+    for pool_label in (AKS_AGENTPOOL_LABEL, AKS_LEGACY_AGENTPOOL_LABEL):
+        if pool_label in node_selector:
+            explicit_pool = node_selector[pool_label]
+            if explicit_pool not in system_pools:
+                return {}
+            candidate_pools &= {explicit_pool}
+            allows_non_system = False
+
+    if not candidate_pools:
+        return {}
+
+    affinity = getattr(pod_spec, "affinity", None)
+    node_affinity = _get_attr(affinity, "node_affinity", "nodeAffinity")
+    required = _get_attr(
+        node_affinity,
+        "required_during_scheduling_ignored_during_execution",
+        "requiredDuringSchedulingIgnoredDuringExecution",
+    )
+    terms = list(_get_attr(required, "node_selector_terms", "nodeSelectorTerms") or [])
+
+    if terms:
+        evaluated = [_match_term_pools(term, candidate_pools, allows_non_system, system_pool_names) for term in terms]
+        allows_non_system = any(term_non_sys for _, term_non_sys in evaluated)
+        candidate_pools = set().union(*(term_pools for term_pools, _ in evaluated))
+
+    if allows_non_system or not candidate_pools:
+        return {}
+
+    return {name: system_pools[name] for name in candidate_pools}
 
 
 def match_aks_system_pools(
@@ -102,37 +178,10 @@ def match_aks_system_pools(
     if not system_pools:
         return {}
 
-    pod_spec = _get_pod_spec(item, kind)
-    node_selector = _as_dict(_get_attr(pod_spec, "node_selector", "nodeSelector"))
-
-    explicit_pool = node_selector.get(AKS_AGENTPOOL_LABEL) or node_selector.get(AKS_LEGACY_AGENTPOOL_LABEL)
-    if explicit_pool is not None:
-        return {explicit_pool: system_pools[explicit_pool]} if explicit_pool in system_pools else {}
-
-    mode = node_selector.get(AKS_SYSTEM_MODE_LABEL)
-    if mode is not None and mode != "system":
-        return {}
-
-    affinity = getattr(pod_spec, "affinity", None)
-    node_affinity = _get_attr(affinity, "node_affinity", "nodeAffinity")
-    required = _get_attr(
-        node_affinity,
-        "required_during_scheduling_ignored_during_execution",
-        "requiredDuringSchedulingIgnoredDuringExecution",
+    pod_specs = _get_pod_specs(item, kind)
+    return combine_aks_pool_matches(
+        _match_pod_spec_pools(pod_spec, system_pools, all_nodes_system) for pod_spec in pod_specs
     )
-    terms = _get_attr(required, "node_selector_terms", "nodeSelectorTerms") or []
-
-    if terms:
-        system_pool_names = set(system_pools)
-        term_matches = [_match_term_pools(term, system_pool_names) for term in terms]
-        if all(match is not None for match in term_matches):
-            matched_names: set[str] = set().union(*term_matches)  # type: ignore[arg-type]
-            return {name: system_pools[name] for name in matched_names}
-
-    if mode == "system" or all_nodes_system:
-        return dict(system_pools)
-
-    return {}
 
 
 def has_request_reduction(scan: ResourceScan) -> bool:
