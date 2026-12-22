@@ -148,7 +148,7 @@ _Note: If `kube_replicaset_owner`, `kube_pod_owner` or `kube_pod_status_phase` i
 
 If your Kubernetes state metrics come from an OpenTelemetry Collector rather than from kube-state-metrics, KRR can query the OpenTelemetry metric names instead. Pass `--prometheus-metrics-dialect otel`, or leave the default `auto` and KRR will detect it by probing for `kube_pod_status_phase` first and `k8s_pod_phase` second (over the last hour, so a scrape gap does not change the result).
 
-**The Kubernetes resource attributes have to be mapped onto the `namespace`, `pod` and `container` labels.** A Collector that exports them verbatim produces `k8s_namespace_name` / `k8s_pod_name` / `k8s_container_name`, which cannot be joined with the cAdvisor usage metrics. Detection checks for the mapped labels and logs what is missing rather than accepting such a pipeline. A `transform` processor in the metrics pipeline does the mapping:
+**The Kubernetes resource attributes have to be mapped onto the `namespace`, `pod` and `container` labels.** A Collector that exports them verbatim produces `k8s_namespace_name` / `k8s_pod_name` / `k8s_container_name`, which cannot be joined with the cAdvisor usage metrics. Detection checks for the mapped `namespace` and `pod` labels and logs what is missing rather than accepting such a pipeline. A `transform` processor in the metrics pipeline does the mapping:
 
 ```yaml
 processors:

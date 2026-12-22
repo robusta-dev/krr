@@ -15,6 +15,7 @@ from datetime import timedelta
 import pytest
 
 from robusta_krr.core.integrations.prometheus.metrics import MaxOOMKilledMemoryLoader
+from robusta_krr.core.integrations.prometheus.metrics_service import prometheus_metrics_service
 from robusta_krr.core.integrations.prometheus.metrics_service.prometheus_metrics_service import PrometheusMetricsService
 from robusta_krr.core.models.allocations import ResourceAllocations
 from robusta_krr.core.models.config import Config
@@ -28,7 +29,7 @@ from robusta_krr.core.models.metric_dialects import (
 from robusta_krr.core.models.objects import K8sObjectData, PodData
 
 RECORDING_RULE = "namespace_workload_pod:kube_pod_owner:relabel"
-OTEL_PROBE = 'k8s_pod_phase{namespace!=""}'
+OTEL_PROBE = 'k8s_pod_phase{namespace!="", pod!=""}'
 
 
 def normalized(query: str) -> str:
@@ -80,7 +81,7 @@ class FakePrometheusMetricsService(PrometheusMetricsService):
 
     `existing_metrics` holds what this Prometheus would answer a detection probe
     with, spelled exactly as the probe asks for it: `"kube_pod_status_phase"` for
-    a probe without a selector and `'k8s_pod_phase{namespace!=""}'` for one with.
+    a probe without a selector and `'k8s_pod_phase{namespace!="", pod!=""}'` for one with.
     A metric that exists under unmapped labels is therefore expressed by listing
     it without the selector.
     """
@@ -90,14 +91,17 @@ class FakePrometheusMetricsService(PrometheusMetricsService):
         self.api_client = None
         self.executor = None
         self._dialect = None
+        self._dialect_retry_at = 0.0
         self._dialect_lock = asyncio.Lock()
         self._owner_resolution = None
+        self._owner_resolution_retry_at = 0.0
         self._owner_resolution_lock = asyncio.Lock()
 
         self.prometheus = None
         self.existing_metrics = set(existing_metrics)
         self.responses = responses if responses is not None else []
         self.queries: list[str] = []
+        self.probes_fail = False
 
     def get_prometheus(self):
         return self.prometheus
@@ -107,6 +111,8 @@ class FakePrometheusMetricsService(PrometheusMetricsService):
 
         probe = PROBE_RE.fullmatch(normalized(query))
         if probe:
+            if self.probes_fail:
+                raise ConnectionError("Prometheus is unavailable")
             return [{"metric": {}, "value": [0, "1"]}] if self._probe_key(probe) in self.existing_metrics else []
 
         if self.responses:
@@ -300,6 +306,39 @@ async def test_otel_is_rejected_when_the_labels_are_not_mapped(configure, caplog
 
     assert await service.get_dialect() == KSM_DIALECT
     assert "k8s_pod_phase exists but has no" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_otel_is_rejected_when_only_the_namespace_is_mapped(configure, caplog):
+    service = FakePrometheusMetricsService(existing_metrics=("k8s_pod_phase", 'k8s_pod_phase{namespace!=""}'))
+
+    assert await service.get_dialect() == KSM_DIALECT
+    assert "k8s_pod_phase exists but has no" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_failed_detection_is_retried(configure, monkeypatch, caplog):
+    now = 1000.0
+    monkeypatch.setattr(prometheus_metrics_service.time, "monotonic", lambda: now)
+    service = FakePrometheusMetricsService(existing_metrics=(OTEL_PROBE, RECORDING_RULE))
+    service.probes_fail = True
+
+    assert await service.get_dialect() == KSM_DIALECT
+    assert await service.get_owner_resolution() == OwnerResolutionName.KUBE_STATE_METRICS
+    assert "Could not detect the metrics dialect" in caplog.text
+    assert "Could not detect the pod owner resolution" in caplog.text
+
+    # Within the pause the fallback is used without probing again.
+    service.probes_fail = False
+    probe_count = len(service.queries)
+    assert await service.get_dialect() == KSM_DIALECT
+    assert await service.get_owner_resolution() == OwnerResolutionName.KUBE_STATE_METRICS
+    assert len(service.queries) == probe_count
+
+    # Once Prometheus has recovered, the real sources are found.
+    now += prometheus_metrics_service.DETECTION_RETRY_SECONDS
+    assert await service.get_dialect() == OTEL_DIALECT
+    assert await service.get_owner_resolution() == OwnerResolutionName.RECORDING_RULE
 
 
 @pytest.mark.asyncio

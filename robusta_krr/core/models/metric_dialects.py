@@ -151,8 +151,9 @@ OTEL_DIALECT = MetricDialect(
     oom_reason_metric="k8s_container_status_reason",
     oom_reason_label="k8s_container_status_reason",
     probe_metric="k8s_pod_phase",
-    # `namespace` only exists once the Collector maps k8s.namespace.name onto it.
-    probe_selector='namespace!=""',
+    # These labels only exist once the Collector maps k8s.namespace.name and
+    # k8s.pod.name onto them. `container` does not apply to a pod-level metric.
+    probe_selector='namespace!="", pod!=""',
 )
 
 # Order matters: auto-detection probes dialects in this order and keeps the

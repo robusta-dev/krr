@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional
@@ -38,7 +39,16 @@ RECORDING_RULE_WORKLOAD_TYPES = frozenset({"deployment", "daemonset", "statefuls
 # Lookback used by dialect and owner resolution detection.
 DIALECT_PROBE_WINDOW = os.environ.get("KRR_DIALECT_PROBE_WINDOW", "1h")
 
+# How long to use the fallback before probing again when a detection probe failed.
+# Without a pause, a Prometheus that keeps rejecting probes would be probed, with
+# all the query retries, once per workload.
+DETECTION_RETRY_SECONDS = 60
+
 logger = logging.getLogger("krr")
+
+
+class DetectionProbeError(Exception):
+    """A detection probe could not be answered, so nothing is known about the metric."""
 
 
 class PrometheusDiscovery(MetricsServiceDiscovery):
@@ -126,8 +136,10 @@ class PrometheusMetricsService(MetricsService):
         self.prometheus = None
         self._last_init_at = None
         self._dialect: Optional[MetricDialect] = None
+        self._dialect_retry_at = 0.0
         self._dialect_lock = asyncio.Lock()
         self._owner_resolution: Optional[OwnerResolutionName] = None
+        self._owner_resolution_retry_at = 0.0
         self._owner_resolution_lock = asyncio.Lock()
         self.get_prometheus()
 
@@ -236,6 +248,10 @@ class PrometheusMetricsService(MetricsService):
         The window matters: an instant vector only sees the Prometheus lookback
         delta, so a scrape gap or a collector restart would report the metric as
         absent and silently switch the whole scan to another dialect.
+
+        Raises:
+            DetectionProbeError: if the query failed, which says nothing about
+                whether the metric exists.
         """
 
         matchers = self._join_matchers(selector, self._single_cluster_label())
@@ -243,12 +259,14 @@ class PrometheusMetricsService(MetricsService):
         try:
             return bool(await self.query(query))
         except Exception as e:
-            logger.debug(f"Probe query for {metric} failed, assuming it is absent: {e}")
-            return False
+            raise DetectionProbeError(f"Probe query for {metric} failed: {e}") from e
 
     async def get_dialect(self) -> MetricDialect:
         """
         Returns the metric naming dialect to use, detecting it once per service.
+
+        If a probe fails, the default is returned without being cached, and
+        detection runs again after DETECTION_RETRY_SECONDS.
         """
 
         if self._dialect is not None:
@@ -256,7 +274,17 @@ class PrometheusMetricsService(MetricsService):
 
         async with self._dialect_lock:
             if self._dialect is None:
-                self._dialect = await self._detect_dialect()
+                if time.monotonic() < self._dialect_retry_at:
+                    return DEFAULT_DIALECT
+                try:
+                    self._dialect = await self._detect_dialect()
+                except DetectionProbeError as e:
+                    self._dialect_retry_at = time.monotonic() + DETECTION_RETRY_SECONDS
+                    logger.warning(
+                        f"Could not detect the metrics dialect, using '{DEFAULT_DIALECT.name.value}' until the next "
+                        f"attempt: {e}"
+                    )
+                    return DEFAULT_DIALECT
                 logger.info(f"Using the '{self._dialect.name.value}' metrics dialect for cluster {self.cluster}")
             return self._dialect
 
@@ -274,7 +302,7 @@ class PrometheusMetricsService(MetricsService):
         for dialect in DIALECTS:
             if dialect.probe_selector and await self._metric_has_data(dialect.probe_metric):
                 logger.warning(
-                    "%s exists but has no %s, so the '%s' dialect cannot be used. Map the Kubernetes resource "
+                    "%s exists but has no series matching {%s}, so the '%s' dialect cannot be used. Map the Kubernetes resource "
                     "attributes onto the namespace / pod / container labels in your metrics pipeline, see "
                     "https://github.com/robusta-dev/krr#requirements",
                     dialect.probe_metric,
@@ -294,6 +322,8 @@ class PrometheusMetricsService(MetricsService):
     async def get_owner_resolution(self) -> OwnerResolutionName:
         """
         Returns the strategy used to map a workload to its pods, detecting it once per service.
+
+        Failed probes are handled as in `get_dialect`.
         """
 
         if self._owner_resolution is not None:
@@ -301,7 +331,17 @@ class PrometheusMetricsService(MetricsService):
 
         async with self._owner_resolution_lock:
             if self._owner_resolution is None:
-                self._owner_resolution = await self._detect_owner_resolution()
+                if time.monotonic() < self._owner_resolution_retry_at:
+                    return OwnerResolutionName.KUBE_STATE_METRICS
+                try:
+                    self._owner_resolution = await self._detect_owner_resolution()
+                except DetectionProbeError as e:
+                    self._owner_resolution_retry_at = time.monotonic() + DETECTION_RETRY_SECONDS
+                    logger.warning(
+                        "Could not detect the pod owner resolution, using "
+                        f"'{OwnerResolutionName.KUBE_STATE_METRICS.value}' until the next attempt: {e}"
+                    )
+                    return OwnerResolutionName.KUBE_STATE_METRICS
                 logger.info(
                     f"Using the '{self._owner_resolution.value}' pod owner resolution for cluster {self.cluster}"
                 )
