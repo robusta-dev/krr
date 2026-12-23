@@ -27,12 +27,14 @@ from robusta_krr.utils.object_like_dict import ObjectLikeDict
 class LightweightJobInfo:
     """Lightweight job object containing only the fields needed for GroupedJob processing."""
 
-    def __init__(self, name: str, namespace: str):
+    def __init__(self, name: str, namespace: str, aks_system_pools: Optional[dict[str, int]] = None):
         self.name = name
         self.namespace = namespace
+        self.aks_system_pools = dict(aks_system_pools) if aks_system_pools else {}
 
 
 from . import config_patch as _
+from .aks import combine_aks_pool_matches, extract_aks_system_node_pools, match_aks_system_pools
 
 logger = logging.getLogger("krr")
 
@@ -58,6 +60,8 @@ class ClusterLoader:
         self.__jobs_for_cronjobs: dict[str, list[V1Job]] = {}
         self.__jobs_loading_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.__namespaces: Union[list[str, None]] = None
+        self._aks_system_pools: dict[str, int] = {}
+        self._all_nodes_system: bool = False
 
     @property
     def namespaces(self) -> Union[list[str], Literal["*"]]:
@@ -106,7 +110,10 @@ class ClusterLoader:
         logger.debug(f"Namespaces: {self.namespaces}")
         logger.debug(f"Resources: {settings.resources}")
 
-        self.__hpa_list = await self._try_list_hpa()
+        self.__hpa_list, (self._aks_system_pools, self._all_nodes_system) = await asyncio.gather(
+            self._try_list_hpa(),
+            self._try_list_aks_system_pools(),
+        )
         workload_object_lists = await asyncio.gather(
             self._list_deployments(),
             self._list_rollouts(),
@@ -264,6 +271,7 @@ class ClusterLoader:
             annotations=annotations,
         )
         obj._api_resource = item
+        obj._aks_system_pools = match_aks_system_pools(item, kind, self._aks_system_pools, self._all_nodes_system)
         return obj
 
     def _should_list_resource(self, resource: str) -> bool:
@@ -444,6 +452,7 @@ class ClusterLoader:
                         namespace=item.metadata.namespace, name=workloadRef.name
                     ),
                 )
+                item._resolved_template = ret.spec.template
                 return ret.spec.template.spec.containers
 
             return []
@@ -643,6 +652,9 @@ class ClusterLoader:
                             or not self._is_job_grouped(job)
                         ):
                             continue
+                        job_aks_pools = match_aks_system_pools(
+                            job, "Job", self._aks_system_pools, self._all_nodes_system
+                        )
                         for label_name in settings.job_grouping_labels:
                             if label_name not in job.metadata.labels:
                                 continue
@@ -650,7 +662,9 @@ class ClusterLoader:
                             label_value = job.metadata.labels[label_name]
                             group_key = f"{label_name}={label_value}"
                             lightweight_job = LightweightJobInfo(
-                                name=job.metadata.name, namespace=job.metadata.namespace
+                                name=job.metadata.name,
+                                namespace=job.metadata.namespace,
+                                aks_system_pools=job_aks_pools,
                             )
                             # Store lightweight job info only for grouped jobs
                             grouped_jobs[group_key].append(lightweight_job)
@@ -677,6 +691,7 @@ class ClusterLoader:
 
             for namespace, namespace_jobs in jobs_by_namespace.items():
                 limited_jobs = namespace_jobs[: settings.job_grouping_limit]
+                group_aks_pools = combine_aks_pool_matches(job.aks_system_pools for job in limited_jobs)
 
                 container_names = set()
                 for container in template_job.spec.template.spec.containers:
@@ -696,6 +711,7 @@ class ClusterLoader:
 
                         grouped_job.name = group_name
                         grouped_job.namespace = namespace
+                        grouped_job._aks_system_pools = dict(group_aks_pools)
                         grouped_job._api_resource._grouped_jobs = limited_jobs
                         grouped_job._api_resource._label_filter = group_name
 
@@ -792,6 +808,18 @@ class ClusterLoader:
                 "Be careful as this may lead to inaccurate results if object actually has HPA."
             )
             return {}
+
+    async def _try_list_aks_system_pools(self) -> tuple[dict[str, int], bool]:
+        try:
+            loop = asyncio.get_running_loop()
+            nodes = await loop.run_in_executor(self.executor, lambda: self.core.list_node(watch=False))
+            return extract_aks_system_node_pools(nodes.items)
+        except ApiException as e:
+            logger.debug(f"Could not list nodes in cluster {self.cluster} ({e.status}): {e.reason}")
+            return {}, False
+        except Exception as e:
+            logger.debug(f"Could not inspect node pools in cluster {self.cluster}: {e}")
+            return {}, False
 
 
 class KubernetesLoader:

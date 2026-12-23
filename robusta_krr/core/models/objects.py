@@ -42,6 +42,7 @@ PodWarning = Literal[
     "NoPrometheusPods",
     "NoPrometheusCPUMetrics",
     "NoPrometheusMemoryMetrics",
+    "AKSSystemPoolMinNodeFloor",
 ]
 
 
@@ -60,6 +61,7 @@ class K8sObjectData(pd.BaseModel):
     annotations: Optional[dict[str, str]]
 
     _api_resource = pd.PrivateAttr(None)
+    _aks_system_pools: dict[str, int] = pd.PrivateAttr(default_factory=dict)
 
     def __str__(self) -> str:
         return f"{self.kind} {self.namespace}/{self.name}/{self.container}"
