@@ -285,33 +285,29 @@ class Runner:
             )
         return f"https://portal.azure.com/#view/Microsoft_Azure_Storage/ContainerMenuBlade/~/overview/storageAccountId/%2Fsubscriptions%2F{settings.azure_subscription_id}%2FresourceGroups%2F{settings.azure_resource_group}%2Fproviders%2FMicrosoft.Storage%2FstorageAccounts%2F{storage_account}/path/{container}"
 
-    def __get_resource_minimal(self, resource: ResourceType) -> float:
-        if resource == ResourceType.CPU:
-            return 1 / 1000 * settings.cpu_min_value
-        elif resource == ResourceType.Memory:
-            return 1024**2 * settings.memory_min_value
-        else:
-            return 0
-
     def _round_value(self, value: Optional[float], resource: ResourceType) -> Optional[float]:
         if value is None or math.isnan(value):
             return value
 
         prec_power: Union[float, int]
         if resource == ResourceType.CPU:
-            # NOTE: We use 10**3 as the minimal value for CPU is 1m
+            # NOTE: CPU precision is 1m (10**-3 cores)
             prec_power = 10**3
+            step_size = settings.cpu_round_increment or 1
+            min_value = settings.cpu_min_value
         elif resource == ResourceType.Memory:
-            # NOTE: We use 10**6 as the minimal value for memory is 1M
+            # NOTE: Memory precision is 1 MiB (1024**2 bytes)
             prec_power = 1 / (1024**2)
+            step_size = settings.memory_round_increment or 1
+            min_value = settings.memory_min_value
         else:
-            # NOTE: We use 1 as the minimal value for other resources
+            # NOTE: Other resources use unit precision of 1
             prec_power = 1
+            step_size = 1
+            min_value = 0
 
-        rounded = math.ceil(value * prec_power) / prec_power
-
-        minimal = self.__get_resource_minimal(resource)
-        return max(rounded, minimal)
+        num_steps = max(value / step_size * prec_power, min_value / step_size)
+        return math.ceil(num_steps) * step_size / prec_power
 
     def _format_result(self, result: RunResult) -> RunResult:
         return {
