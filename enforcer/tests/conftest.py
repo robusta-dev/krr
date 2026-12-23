@@ -29,6 +29,14 @@ USER = {
 }
 
 
+STORE_FUNCTION_NOT_FOUND = {
+    "code": "PGRST202",
+    "message": "Could not find the function public.agent_latest_scan_v1 in the schema cache",
+    "details": None,
+    "hint": None,
+}
+
+
 def b64url(data: dict) -> str:
     return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
 
@@ -41,7 +49,7 @@ def load_fixture(name: str):
     return json.loads((FIXTURES_DIR / name).read_text())
 
 
-def register_supabase(server: HTTPServer) -> None:
+def register_supabase(server: HTTPServer, has_store_functions: bool) -> None:
     expires_at = int(time.time()) + 3600
     session = {
         "access_token": fake_jwt(expires_at),
@@ -54,6 +62,13 @@ def register_supabase(server: HTTPServer) -> None:
     scan_meta = {"scan_id": SCAN_ID, "scan_start": datetime.now(timezone.utc).isoformat(), "latest": True}
     scan_filter = {"select": "*", "account_id": f"eq.{ACCOUNT_ID}", "cluster_id": f"eq.{CLUSTER_NAME}"}
 
+    latest_scan = server.expect_request(
+        "/rest/v1/rpc/agent_latest_scan_v1", json={"_cluster": CLUSTER_NAME, "_known_scan_id": None}
+    )
+    if has_store_functions:
+        latest_scan.respond_with_json({**scan_meta, "results": load_fixture("scans_results.json")})
+    else:
+        latest_scan.respond_with_json(STORE_FUNCTION_NOT_FOUND, status=404)
     server.expect_request("/auth/v1/token", method="POST").respond_with_json(session)
     server.expect_request("/auth/v1/user").respond_with_json(USER)
     server.expect_request("/rest/v1/ScansMeta", query_string={**scan_filter, "latest": "eq.True"}).respond_with_json(
@@ -95,11 +110,11 @@ def start_enforcer(enforcer_env: dict, kubeconfig: Path) -> subprocess.Popen:
     return subprocess.Popen([sys.executable, "enforcer_main.py"], cwd=ENFORCER_DIR, env=env)
 
 
-@pytest.fixture(scope="session")
-def fake_backend():
+@pytest.fixture(scope="session", params=[True, False], ids=["store-functions", "store-tables"])
+def fake_backend(request):
     server = HTTPServer()
     server.start()
-    register_supabase(server)
+    register_supabase(server, request.param)
     server.expect_request("/apis/apps/v1/replicasets").respond_with_json(load_fixture("replicasets.json"))
     yield server
     server.stop()

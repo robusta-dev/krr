@@ -30,6 +30,8 @@ SUPABASE_TIMEOUT_SECONDS = int(os.getenv("SUPABASE_TIMEOUT_SECONDS", 3600))
 
 SCANS_META_TABLE = "ScansMeta"
 SCANS_RESULTS_TABLE = "ScansResults"
+LATEST_SCAN_FUNCTION = "agent_latest_scan_v1"
+STORE_FUNCTION_NOT_FOUND = "PGRST202"
 
 
 class SupabaseDal:
@@ -161,58 +163,69 @@ class SupabaseDal:
         self.client.postgrest.auth(res.session.access_token)
         return res.user.id
 
+    def __latest_scan_from_tables(self, current_scan_id: Optional[str]) -> Optional[Dict]:
+        scans = (
+            self.client.table(SCANS_META_TABLE)
+            .select("*")
+            .eq("account_id", self.account_id)
+            .eq("cluster_id", self.cluster)
+            .eq("latest", True)
+            .execute()
+            .data
+        )
+        if not scans:
+            return None
+
+        latest_scan = max(scans, key=lambda scan: scan["scan_start"])
+        latest_scan["results"] = []
+        if latest_scan["scan_id"] != current_scan_id:
+            latest_scan["results"] = (
+                self.client.table(SCANS_RESULTS_TABLE)
+                .select("*")
+                .eq("account_id", self.account_id)
+                .eq("cluster_id", self.cluster)
+                .eq("scan_id", latest_scan["scan_id"])
+                .execute()
+                .data
+            )
+        return latest_scan
+
+    def __latest_scan(self, current_scan_id: Optional[str]) -> Optional[Dict]:
+        try:
+            scan_request = {"_cluster": self.cluster, "_known_scan_id": current_scan_id}
+            return self.client.rpc(LATEST_SCAN_FUNCTION, scan_request).execute().data
+        except PGAPIError as error:
+            if error.code != STORE_FUNCTION_NOT_FOUND:
+                raise
+            return self.__latest_scan_from_tables(current_scan_id)
+
     def get_latest_krr_scan(self, current_scan_id: Optional[str]) -> (Optional[str], Optional[List[Dict]]):
         if not self.enabled:
             return None, None
 
         try:
-            scans_meta_response = (
-                self.client.table(SCANS_META_TABLE)
-                .select("*")
-                .eq("account_id", self.account_id)
-                .eq("cluster_id", self.cluster)
-                .eq("latest", True)
-                .execute()
-            )
-            if not len(scans_meta_response.data):
+            latest_scan = self.__latest_scan(current_scan_id)
+            if not latest_scan:
                 logging.warning(f"No scans found for account {self.account_id} cluster {self.cluster}")
                 return None, None
 
-            if len(scans_meta_response.data) > 1:
-                logging.warning(f"Multiple latest scans found. Using newest scan")
-                # Sort by scan_start string (ISO format sorts chronologically)
-                sorted_scans = sorted(scans_meta_response.data, key=lambda x: x["scan_start"], reverse=True)
-                latest_scan_data = sorted_scans[0]
-            else:
-                latest_scan_data = scans_meta_response.data[0]
-
-            latest_scan_id = latest_scan_data["scan_id"]
-
+            latest_scan_id = latest_scan["scan_id"]
             if latest_scan_id == current_scan_id:
                 logging.info(f"Latest scan ID matches current scan ID {current_scan_id}. Reload not required.")
                 return None, None
 
-            scan_start = latest_scan_data["scan_start"]
-            scan_datetime = datetime.fromisoformat(scan_start)
+            scan_start = latest_scan["scan_start"]
             max_age = timedelta(hours=SCAN_AGE_HOURS_THRESHOLD)
-            if datetime.now(timezone.utc) - scan_datetime > max_age:
+            if datetime.now(timezone.utc) - datetime.fromisoformat(scan_start) > max_age:
                 logging.warning(
                     f"Latest scan {latest_scan_id} is too old (started {scan_start}). No fresh KRR scan available."
                 )
                 return None, None
 
-            scans_results_response = (
-                self.client.table(SCANS_RESULTS_TABLE)
-                .select("*")
-                .eq("account_id", self.account_id)
-                .eq("cluster_id", self.cluster)
-                .eq("scan_id", latest_scan_id)
-                .execute()
-            )
-            if not len(scans_results_response.data):
+            if not latest_scan["results"]:
                 return None, None
 
-            return latest_scan_id, scans_results_response.data
+            return latest_scan_id, latest_scan["results"]
         except Exception:
             logging.exception("Supabase error while retrieving krr scan data")
             return None, None
