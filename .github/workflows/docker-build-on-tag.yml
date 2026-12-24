@@ -1,9 +1,8 @@
 name: Docker Build and Push
 
 on:
-  push:
-    tags:
-      - '*'
+  release:
+    types: [published]
 
 jobs:
   build:
@@ -14,8 +13,22 @@ jobs:
       contents: 'read'
       id-token: 'write'
 
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        ref: refs/tags/${{ github.event.release.tag_name }}
+        fetch-depth: 0
+
+    - name: Confirm the release is on main
+      run: |
+        git fetch --no-tags origin main
+        if ! git merge-base --is-ancestor HEAD origin/main; then
+          echo "::error::Release $RELEASE_TAG is not on main; images are built for releases on main."
+          exit 1
+        fi
 
     - uses: 'google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed' # v2.1.13
       with:
@@ -46,7 +59,7 @@ jobs:
         platforms: linux/arm64,linux/amd64
         push: true
         tags: |
-          robustadev/krr:${{ github.ref_name }}
-          us-central1-docker.pkg.dev/genuine-flight-317411/devel/krr:${{ github.ref_name }}
+          robustadev/krr:${{ github.event.release.tag_name }}
+          us-central1-docker.pkg.dev/genuine-flight-317411/devel/krr:${{ github.event.release.tag_name }}
         build-args: |
           BUILDKIT_INLINE_CACHE=1
