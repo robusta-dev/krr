@@ -184,7 +184,7 @@ You can install using brew (see above) on [WSL2](https://docs.brew.sh/Homebrew-o
 You can download pre-built binaries from <a href="https://github.com/robusta-dev/krr/releases">Releases</a> or use the prebuilt Docker container. Replace `<version>` with the latest version from the Releases page:
 
 ```
-us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/krr:<version>
+us-central1-docker.pkg.dev/genuine-flight-317411/robusta/krr:<version>
 ```
 
 We do **not** recommend installing KRR from source in airgapped environments due to the headache of installing Python dependencies. Use one of the above methods instead and contact us (via Slack, GitHub issues, or email) if you need assistance.
