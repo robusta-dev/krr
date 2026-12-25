@@ -21,6 +21,12 @@ def test_help():
         raise e from result.exception
 
 
+@pytest.mark.parametrize("strategy_name", ["simple", "simple-limit"])
+def test_help_describes_strategy(strategy_name: str):
+    result = runner.invoke(app, [strategy_name, "--help"])
+    assert "Run KRR using the" in result.stdout
+
+
 @pytest.mark.parametrize("log_flag", ["-v", "-q"])
 def test_run(log_flag: str):
     result = runner.invoke(app, [STRATEGY_NAME, log_flag, "--namespace", "default"])
