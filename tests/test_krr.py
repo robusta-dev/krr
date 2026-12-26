@@ -21,10 +21,16 @@ def test_help():
         raise e from result.exception
 
 
-@pytest.mark.parametrize("strategy_name", ["simple", "simple-limit"])
-def test_help_describes_strategy(strategy_name: str):
-    result = runner.invoke(app, [strategy_name, "--help"])
-    assert "Run KRR using the" in result.stdout
+@pytest.mark.parametrize("command, strategy_name", [("simple", "simple"), ("simple-limit", "simple_limit")])
+def test_help_describes_strategy(command: str, strategy_name: str):
+    result = runner.invoke(app, [command, "--help"])
+    assert f"Run KRR using the `{strategy_name}` strategy" in result.stdout
+
+
+def test_top_level_help_describes_strategies():
+    result = runner.invoke(app, ["--help"], env={"COLUMNS": "200"})
+    for strategy_name in ("simple", "simple_limit"):
+        assert f"Run KRR using the `{strategy_name}` strategy" in result.stdout
 
 
 @pytest.mark.parametrize("log_flag", ["-v", "-q"])
