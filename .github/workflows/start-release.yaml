@@ -1,0 +1,21 @@
+name: Start release
+
+# Starts docker-build-on-tag.yml on main for the version that was just tagged.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run docker-build-on-tag.yml --ref main -f tag="$TAG"
