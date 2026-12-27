@@ -191,13 +191,14 @@ class ClusterLoader:
 
     @staticmethod
     def _get_match_expression_filter(expression) -> str:
-        if expression.operator.lower() == "exists":
+        operator = expression.operator.lower()  # label selector strings only accept "in" and "notin" in lowercase
+        if operator == "exists":
             return expression.key
-        elif expression.operator.lower() == "doesnotexist":
+        elif operator == "doesnotexist":
             return f"!{expression.key}"
 
         values = ",".join(expression.values)
-        return f"{expression.key} {expression.operator} ({values})"
+        return f"{expression.key} {operator} ({values})"
 
     @staticmethod
     def _build_selector_query(selector: Any) -> Union[str, None]:
@@ -218,7 +219,7 @@ class ClusterLoader:
         if getattr(selector, "matchExpressions", None):
             label_filters += [
                 ClusterLoader._get_match_expression_filter(expression)
-                for expression in getattr(selector, "matchExpressions").items()
+                for expression in getattr(selector, "matchExpressions")
             ]
 
         if label_filters == []:
