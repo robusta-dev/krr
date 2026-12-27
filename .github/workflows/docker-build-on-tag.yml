@@ -1,14 +1,22 @@
 name: Docker Build and Push
 
 on:
-  push:
-    tags:
-      - 'v*'
+  # started by start-release.yaml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to release. Its commit has to be on main.
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag }}
 
 jobs:
   build:
 
     runs-on: ubuntu-latest
+    environment: release
 
     permissions:
       contents: 'read'
@@ -16,6 +24,26 @@ jobs:
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Select the release commit
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::the tag is not a version"; exit 1
+        fi
+        # a tag can move, so the commit is read once and everything below builds that commit
+        commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || { echo "::error::tag $TAG not found"; exit 1; }
+        # GITHUB_SHA is the commit of main that this run started on
+        if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+          echo "::error::tag $TAG is not on main; merge its commit first"; exit 1
+        fi
+        git checkout --quiet --detach "$commit"
+        echo "Releasing $TAG from $commit"
 
     - uses: 'google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed' # v2.1.13
       with:
@@ -40,6 +68,6 @@ jobs:
         platforms: linux/arm64,linux/amd64
         push: true
         tags: |
-          us-central1-docker.pkg.dev/genuine-flight-317411/robusta/krr:${{ github.ref_name }}
+          us-central1-docker.pkg.dev/genuine-flight-317411/robusta/krr:${{ inputs.tag }}
         build-args: |
           BUILDKIT_INLINE_CACHE=1
