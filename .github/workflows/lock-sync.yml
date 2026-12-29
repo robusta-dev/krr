@@ -7,6 +7,7 @@ on:
       - 'poetry.lock'
       - 'requirements.txt'
       - '.github/release-requirements.txt'
+      - 'enforcer/**/requirements.*'
 
 jobs:
   check:
@@ -42,3 +43,17 @@ jobs:
           <(poetry export -f requirements.txt) \
           <(tail -n +4 .github/release-requirements.txt) \
           || { echo ".github/release-requirements.txt is out of sync with poetry.lock - regenerate it with 'poetry export'"; exit 1; }
+
+  enforcer:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    - name: Install uv
+      run: pip install uv==0.11.32
+
+    - name: Check the enforcer requirements.txt files match their requirements.in
+      working-directory: enforcer
+      run: ./lock_requirements.sh --check

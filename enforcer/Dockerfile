@@ -1,4 +1,4 @@
-FROM python:3.12-alpine
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 ENV LANG=C.UTF-8
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -21,9 +21,8 @@ COPY ./requirements.txt requirements.txt
 
 # Drop pip after installing: it vendors setuptools 70.3.0 (CVE-2025-47273)
 # and the enforcer never calls pip at runtime.
-RUN pip install --no-cache-dir "pip>=25.3" \
-    && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
-    && pip install --no-cache-dir -r requirements.txt \
+RUN rm -rf /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
+    && pip install --no-cache-dir --require-hashes --only-binary :all: -r requirements.txt \
     && pip uninstall -y pip
 
 CMD ["python", "enforcer_main.py"]

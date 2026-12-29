@@ -61,7 +61,7 @@ spec:
           {{- if .Values.fullImage }}
           image: "{{ .Values.fullImage }}"
           {{- else }}
-          image: "{{ .Values.image.repository }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}/{{ .Values.image.name }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           {{- end }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           {{- with .Values.securityContext.container }}

@@ -249,3 +249,11 @@ Check enforcer logs:
 ```bash
 kubectl logs -n krr-system deployment/krr-enforcer-krr-enforcer -f
 ```
+
+## Dependencies
+
+Direct dependencies are listed in `requirements.in` and `tests/requirements.in`. After changing one, run `./lock_requirements.sh` (needs [uv](https://docs.astral.sh/uv/)) to update the `requirements.txt` files, which hold the exact version and hash of every package. `./lock_requirements.sh --upgrade` also moves indirect dependencies to their latest versions.
+
+## Releasing
+
+Set `version` and `appVersion` in `helm/krr-enforcer/Chart.yaml` to the new version and merge to `main`. The `Enforcer Release` workflow tests the enforcer, then publishes the image and the chart under that version. A published version is not replaced; to change it, release a new one.
