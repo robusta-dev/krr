@@ -1,6 +1,7 @@
-# Compiled into requirements.txt: after an edit, run the uv command in its header from this directory.
-# To take a fix released less than 7 days ago, add these for it and for every dependency that is also too new:
-# --upgrade-package <package> --exclude-newer-package <package>=false
+# Compiled into requirements.txt: after an edit, run from this directory
+# uv pip compile requirements.in -o requirements.txt --generate-hashes --universal --python-version 3.10 --exclude-newer 7d
+# To take a fix released less than 7 days ago, set its version here and add to that one run, for it and for
+# every dependency that is also too new: --exclude-newer-package <package>=false
 fastapi==0.139.0
 uvicorn==0.27.1
 pydantic==2.13.4

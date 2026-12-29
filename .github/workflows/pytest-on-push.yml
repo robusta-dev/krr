@@ -17,12 +17,11 @@ jobs:
 
     - name: Install dependencies
       run: |
+        # Poetry gets its own venv: it needs other versions of some of krr's dependencies.
         python -m venv "$RUNNER_TEMP/poetry"
         "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
-        mkdir -p "$HOME/.local/bin"
-        ln -sf "$RUNNER_TEMP/poetry/bin/poetry" "$HOME/.local/bin/poetry"
-        poetry config virtualenvs.create false
-        poetry install
+        "$RUNNER_TEMP/poetry/bin/poetry" config virtualenvs.create false
+        "$RUNNER_TEMP/poetry/bin/poetry" install
         pip check
 
     - name: Test with pytest

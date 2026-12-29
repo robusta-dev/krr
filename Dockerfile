@@ -20,8 +20,7 @@ WORKDIR /app
 COPY ./requirements.txt requirements.txt
 
 # grapheme has no wheel: it is built with the setuptools version in requirements.txt.
-# Then drop pip, which krr never calls at runtime: the base image's pip 25.0.1 and
-# its bundled wheel carry CVE-2025-8869, CVE-2026-3219/6357/8643.
+# Then drop pip and the copy that ensurepip bundles: krr never calls pip at runtime.
 RUN pip install --no-cache-dir -c requirements.txt setuptools \
     && pip install --no-cache-dir --no-build-isolation -r requirements.txt \
     && rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \

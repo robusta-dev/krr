@@ -1,4 +1,4 @@
-# Compiled into requirements-test.txt like requirements.in.
+# Compiled into requirements-test.txt with the command in requirements.in and these file names.
 -c requirements.txt
 pytest==9.2.0
 pytest-httpserver==1.2.0
