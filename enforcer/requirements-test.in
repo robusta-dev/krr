@@ -1,5 +1,7 @@
 # Compiled into requirements-test.txt: after an edit, run from this directory
 # uv pip compile requirements-test.in -o requirements-test.txt --generate-hashes --universal --python-version 3.10 --exclude-newer 7d
+# To take a fix released less than 7 days ago, raise or add its minimum version here and add to that one run,
+# for it and for every dependency that is also too new: --exclude-newer-package <package>=false
 -c requirements.txt
 pytest==9.2.0
 pytest-httpserver==1.2.0
