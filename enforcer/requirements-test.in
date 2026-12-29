@@ -1,4 +1,5 @@
-# Compiled into requirements-test.txt with the command in requirements.in and these file names.
+# Compiled into requirements-test.txt: after an edit, run from this directory
+# uv pip compile requirements-test.in -o requirements-test.txt --generate-hashes --universal --python-version 3.10 --exclude-newer 7d
 -c requirements.txt
 pytest==9.2.0
 pytest-httpserver==1.2.0

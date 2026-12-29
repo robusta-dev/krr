@@ -1,7 +1,8 @@
 # Compiled into requirements.txt: after an edit, run from this directory
 # uv pip compile requirements.in -o requirements.txt --generate-hashes --universal --python-version 3.10 --exclude-newer 7d
-# To take a fix released less than 7 days ago, set its version here and add to that one run, for it and for
-# every dependency that is also too new: --exclude-newer-package <package>=false
+# and then the command in requirements-test.in, which takes its shared versions from requirements.txt.
+# To take a fix released less than 7 days ago, raise or add its minimum version here and add to that one run,
+# for it and for every dependency that is also too new: --exclude-newer-package <package>=false
 fastapi==0.139.0
 uvicorn==0.27.1
 pydantic==2.13.4

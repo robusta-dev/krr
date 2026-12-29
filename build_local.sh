@@ -8,6 +8,6 @@ pip install -r requirements.txt
 pip install -r .github/build-requirements.txt
 
 # Build
-pyinstaller krr.py
+pyinstaller --exclude-module pkg_resources krr.py
 cd dist
 zip -r "krr-macos-v1.1.0.zip" krr
