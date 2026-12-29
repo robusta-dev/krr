@@ -1,2 +1,0 @@
-pytest==9.2.0
-pytest-httpserver==1.2.0

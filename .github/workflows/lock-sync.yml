@@ -7,7 +7,9 @@ on:
       - 'poetry.lock'
       - 'requirements.txt'
       - '.github/release-requirements.txt'
-      - 'enforcer/**/requirements.*'
+      - 'enforcer/pyproject.toml'
+      - 'enforcer/poetry.lock'
+      - 'enforcer/requirements.txt'
 
 jobs:
   check:
@@ -48,12 +50,26 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: enforcer
+
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-    - name: Install uv
-      run: pip install uv==0.11.32
+    - name: Set up Python
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      with:
+        python-version: '3.12'
 
-    - name: Check the enforcer requirements.txt files match their requirements.in
-      working-directory: enforcer
-      run: ./lock_requirements.sh --check
+    - name: Install Poetry
+      run: pip install poetry==1.8.5
+
+    - name: Check poetry.lock matches pyproject.toml
+      run: poetry check --lock
+
+    - name: Check requirements.txt matches poetry.lock
+      run: |
+        poetry config warnings.export false
+        diff -u requirements.txt <(poetry export) \
+          || { echo "enforcer/requirements.txt is out of date - run 'poetry export -o requirements.txt' in enforcer"; exit 1; }

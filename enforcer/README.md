@@ -122,7 +122,7 @@ additionalEnvVars:
 ## Running Locally
 
 ### Prerequisites
-- Python 3.10+
+- Python 3.12
 - Access to a Kubernetes cluster
 - KRR recommendations data from Robusta UI
 
@@ -250,9 +250,18 @@ Check enforcer logs:
 kubectl logs -n krr-system deployment/krr-enforcer-krr-enforcer -f
 ```
 
-## Dependencies
+## Upgrading a dependency
 
-Direct dependencies are listed in `requirements.in` and `tests/requirements.in`. After changing one, run `./lock_requirements.sh` (needs [uv](https://docs.astral.sh/uv/)) to update the `requirements.txt` files, which hold the exact version and hash of every package. `./lock_requirements.sh --upgrade` also moves indirect dependencies to their latest versions.
+Versions are set in `pyproject.toml`. `poetry.lock` and `requirements.txt` are generated from it, so don't edit them by hand. In this folder, with Python 3.12:
+
+1. Once: `pip install poetry==1.8.5`
+2. Change the version:
+   - package listed in `pyproject.toml`: edit it there, then run `poetry lock --no-update`
+   - any other package: `poetry update <package> --lock`
+3. `poetry export -o requirements.txt` (this is what the Docker image installs)
+4. `poetry install && poetry run pytest`
+
+Commit all the changed files. Dependabot updates only the first two files, so its pull requests need step 3.
 
 ## Releasing
 

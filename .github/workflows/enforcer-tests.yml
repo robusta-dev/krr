@@ -26,20 +26,21 @@ jobs:
     - name: Install dependencies
       working-directory: enforcer
       run: |
-        pip install --require-hashes --only-binary :all: -r requirements.txt -r tests/requirements.txt
-        pip check
+        pip install poetry==1.8.5
+        poetry install
+        poetry run pip check
 
     - name: Test with pytest
       working-directory: enforcer
-      run: |
-        pytest
+      run: poetry run pytest
 
     - name: Build Docker image
       run: docker build -t krr-enforcer:test enforcer
 
     - name: Test the Docker image
       run: |
-        pip install --target /tmp/testdeps --platform musllinux_1_2_x86_64 --python-version 3.12 --only-binary=:all: --require-hashes -r enforcer/tests/requirements.txt
+        poetry export -C enforcer --only dev -o /tmp/testdeps.txt
+        pip install --target /tmp/testdeps --platform musllinux_1_2_x86_64 --python-version 3.12 --only-binary=:all: --require-hashes -r /tmp/testdeps.txt
         docker run --rm \
           -v "$PWD/enforcer/tests:/app/enforcer/tests:ro" \
           -v "$PWD/enforcer/pytest.ini:/app/enforcer/pytest.ini:ro" \

@@ -1,0 +1,29 @@
+[tool.poetry]
+name = "krr-enforcer"
+version = "0.0.0"  # the release version is in helm/krr-enforcer/Chart.yaml
+description = "Applies KRR recommendations to pods"
+authors = ["Robusta <support@robusta.dev>"]
+package-mode = false
+
+# Only what the code imports. Indirect packages are pinned by poetry.lock.
+[tool.poetry.dependencies]
+python = "~3.12"  # the version in the Dockerfile
+cachetools = "5.3.3"
+certifi = "*"
+fastapi = "0.139.0"
+kubernetes = "26.1.0"
+postgrest = "*"
+prometheus-client = "0.20.0"
+pydantic = "2.13.4"
+python-json-logger = "3.3.0"
+pyyaml = "6.0.3"
+supabase = "2.5.0"
+uvicorn = "0.27.1"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "9.2.0"
+pytest-httpserver = "1.2.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

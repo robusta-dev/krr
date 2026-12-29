@@ -30,7 +30,20 @@ jobs:
       id: version
       env:
         BEFORE: ${{ github.event.before }}
-      run: scripts/enforcer_version.sh "$BEFORE" >> "$GITHUB_OUTPUT"
+        CHART: helm/krr-enforcer/Chart.yaml
+      run: |
+        set -euo pipefail
+        version=$(yq -r .version "$CHART")
+        app_version=$(yq -r .appVersion "$CHART")
+        previous=$(git show "$BEFORE:$CHART" | yq -r .version)
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::'$version' is not a version like 1.2.3"; exit 1
+        fi
+        if [ "$version" != "$app_version" ]; then
+          echo "::error::version $version and appVersion $app_version differ"; exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if [ "$version" != "$previous" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
 
   test:
     needs: version
@@ -74,16 +87,18 @@ jobs:
         cache-binary: false
         driver-opts: image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
-    # A version is published once. To continue a failed release, re-run its failed jobs.
+    # A version is published once. A re-run keeps the image this commit already pushed.
     - name: Check if the image is already published
       id: image
       run: |
-        if out=$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1); then
-          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
-            echo "::error::$IMAGE:$VERSION already exists; use a new version"; exit 1
+        set -euo pipefail
+        if out=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json (index .Image "linux/amd64")}}' 2>&1); then
+          revision=$(jq -r '.config.Labels["org.opencontainers.image.revision"] // "unknown"' <<< "$out")
+          if [ "$revision" != "$GITHUB_SHA" ]; then
+            echo "::error::$IMAGE:$VERSION already exists, from commit $revision; use a new version"; exit 1
           fi
           echo "published=true" >> "$GITHUB_OUTPUT"
-          echo "::notice::$IMAGE:$VERSION is already published, keeping it"
+          echo "::notice::$IMAGE:$VERSION is already published from this commit, keeping it"
         elif ! grep -q ': not found$' <<< "$out"; then
           echo "::error::could not check $IMAGE:$VERSION: $out"; exit 1
         fi
