@@ -17,10 +17,12 @@ jobs:
 
     - name: Install dependencies
       run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install -e .
-        pip install pytest pytest-asyncio==1.4.0
+        python -m venv "$RUNNER_TEMP/poetry"
+        "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
+        mkdir -p "$HOME/.local/bin"
+        ln -sf "$RUNNER_TEMP/poetry/bin/poetry" "$HOME/.local/bin/poetry"
+        poetry config virtualenvs.create false
+        poetry install
         pip check
 
     - name: Test with pytest

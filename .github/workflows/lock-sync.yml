@@ -22,7 +22,8 @@ jobs:
         python-version: '3.12'
 
     - name: Install Poetry
-      run: pip install poetry==2.5.3 poetry-plugin-export==1.10.2
+      run: |
+        pip install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
 
     - name: Check poetry.lock matches pyproject.toml
       run: poetry check --lock

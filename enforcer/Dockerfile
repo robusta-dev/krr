@@ -21,9 +21,8 @@ COPY ./requirements.txt requirements.txt
 
 # Drop pip after installing: it vendors setuptools 70.3.0 (CVE-2025-47273)
 # and the enforcer never calls pip at runtime.
-RUN pip install --no-cache-dir "pip>=25.3" \
+RUN pip install --no-cache-dir -r requirements.txt \
     && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
-    && pip install --no-cache-dir -r requirements.txt \
     && pip uninstall -y pip
 
 CMD ["python", "enforcer_main.py"]

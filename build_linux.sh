@@ -6,7 +6,7 @@ rm -rf dist
 
 # Active venv
 # python -m pip install -r requirements.txt
-pip install pyinstaller
+pip install -r .github/build-requirements.txt
 apt-get install binutils
 
 # source .venv/bin/activate

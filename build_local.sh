@@ -5,7 +5,7 @@ rm -rf dist
 # Active venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install pyinstaller
+pip install -r .github/build-requirements.txt
 
 # Build
 pyinstaller krr.py
