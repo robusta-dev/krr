@@ -462,3 +462,36 @@ def test_match_aks_system_pools_applies_notin_to_agentpool_in_expression():
     )
     dep = _make_deployment(terms=[affinity_term])
     assert match_aks_system_pools(dep, "Deployment", pools, False) == {"sys1": 2}
+
+
+def test_match_aks_system_pools_intersects_across_both_agentpool_keys():
+    pools = {"sys1": 2, "sys2": 3}
+    affinity_term = SimpleNamespace(
+        match_expressions=[
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "user1"]),
+            SimpleNamespace(key=AKS_LEGACY_AGENTPOOL_LABEL, operator="In", values=["sys1", "user2"]),
+        ]
+    )
+    dep = _make_deployment(terms=[affinity_term])
+    assert match_aks_system_pools(dep, "Deployment", pools, False) == {"sys1": 2}
+
+
+def test_match_aks_system_pools_rejects_contradictory_does_not_exist_term():
+    contradictory_term = SimpleNamespace(
+        match_expressions=[
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "user1"]),
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="NotIn", values=["user1"]),
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="DoesNotExist", values=None),
+        ]
+    )
+    dep_only_contradictory = _make_deployment(terms=[contradictory_term])
+    assert match_aks_system_pools(dep_only_contradictory, "Deployment", {"sys1": 2}, True) == {}
+
+    valid_term = SimpleNamespace(
+        match_expressions=[
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "user1"]),
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="NotIn", values=["user1"]),
+        ]
+    )
+    dep_with_valid = _make_deployment(terms=[contradictory_term, valid_term])
+    assert match_aks_system_pools(dep_with_valid, "Deployment", {"sys1": 2, "sys2": 3}, False) == {"sys1": 2}

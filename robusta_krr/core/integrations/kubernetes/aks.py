@@ -95,6 +95,7 @@ def _match_term_pools(
     term_allows_non_system = allows_non_system
     in_by_key: dict[str, set[str]] = {}
     notin_by_key: dict[str, set[str]] = {}
+    absent_keys: set[str] = set()
 
     for expr in expressions:
         key = getattr(expr, "key", None)
@@ -116,15 +117,23 @@ def _match_term_pools(
                 in_by_key[key] = (in_by_key[key] & values) if key in in_by_key else set(values)
             elif operator == "NotIn":
                 notin_by_key.setdefault(key, set()).update(values)
+            elif operator == "DoesNotExist":
+                absent_keys.add(key)
+
+    if any(key in in_by_key for key in absent_keys):
+        return set(), False
 
     for notin_vals in notin_by_key.values():
         term_pools -= notin_vals
 
+    combined_in_pools: Optional[set[str]] = None
     for key, in_vals in in_by_key.items():
         effective_vals = in_vals - notin_by_key.get(key, set())
         term_pools &= effective_vals
-        if effective_vals <= system_pool_names:
-            term_allows_non_system = False
+        combined_in_pools = effective_vals if combined_in_pools is None else (combined_in_pools & effective_vals)
+
+    if combined_in_pools is not None and combined_in_pools <= system_pool_names:
+        term_allows_non_system = False
 
     return term_pools, term_allows_non_system
 
