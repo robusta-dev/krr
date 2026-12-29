@@ -36,6 +36,7 @@ jobs:
         version=$(yq -r .version "$CHART")
         app_version=$(yq -r .appVersion "$CHART")
         previous=$(git show "$BEFORE:$CHART" | yq -r .version)
+        previous_app=$(git show "$BEFORE:$CHART" | yq -r .appVersion)
         if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
           echo "::error::'$version' is not a version like 1.2.3"; exit 1
         fi
@@ -43,7 +44,16 @@ jobs:
           echo "::error::version $version and appVersion $app_version differ"; exit 1
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
-        if [ "$version" != "$previous" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
+        # Both fields, so that correcting only one of them still releases.
+        if [ "$version $app_version" = "$previous $previous_app" ]; then
+          echo "The version did not change, nothing to release"; exit 0
+        fi
+        # sort -V puts 1.2.3~rc before 1.2.3, but 1.2.3-rc after it
+        newest=$(printf '%s\n' "$previous" "$version" | tr - '~' | sort -V | tail -n 1 | tr '~' -)
+        if [ "$newest" != "$version" ]; then
+          echo "::error::version $version is lower than $previous"; exit 1
+        fi
+        echo "release=true" >> "$GITHUB_OUTPUT"
 
   test:
     needs: version
