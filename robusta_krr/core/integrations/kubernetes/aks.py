@@ -222,7 +222,7 @@ def has_request_reduction(scan: ResourceScan) -> bool:
 
 def apply_aks_system_pool_warnings(scans: Iterable[ResourceScan]) -> None:
     """Tag affected scans and log one warning per AKS system pool at or below the 2-node floor."""
-    affected_pools: dict[tuple[str, str, int], set[tuple[Optional[str], str, str]]] = {}
+    affected_pools: dict[tuple[str, str, int], set[tuple[Optional[str], str, str, str]]] = {}
 
     for scan in scans:
         pools = getattr(scan.object, "_aks_system_pools", None)
@@ -232,7 +232,7 @@ def apply_aks_system_pool_warnings(scans: Iterable[ResourceScan]) -> None:
             continue
 
         scan.object.add_warning(AKS_SYSTEM_POOL_WARNING)
-        workload_key = (scan.object.cluster, scan.object.namespace, scan.object.name)
+        workload_key = (scan.object.cluster, scan.object.namespace, scan.object.kind, scan.object.name)
         cluster_key = scan.object.cluster or ""
         for pool_name, node_count in pools.items():
             affected_pools.setdefault((cluster_key, pool_name, node_count), set()).add(workload_key)

@@ -44,6 +44,7 @@ def _make_scan(
     cluster="aks-prod",
     name="coredns",
     container="coredns",
+    kind="Deployment",
     current_cpu="500m",
     recommended_cpu="100m",
     current_mem="256Mi",
@@ -56,7 +57,7 @@ def _make_scan(
         container=container,
         pods=[PodData(name=f"{name}-0", deleted=False)],
         namespace="kube-system",
-        kind="Deployment",
+        kind=kind,
         allocations=ResourceAllocations(
             requests={ResourceType.CPU: current_cpu, ResourceType.Memory: current_mem},
             limits={ResourceType.CPU: None, ResourceType.Memory: current_mem},
@@ -495,3 +496,17 @@ def test_match_aks_system_pools_rejects_contradictory_does_not_exist_term():
     )
     dep_with_valid = _make_deployment(terms=[contradictory_term, valid_term])
     assert match_aks_system_pools(dep_with_valid, "Deployment", {"sys1": 2, "sys2": 3}, False) == {"sys1": 2}
+
+
+def test_apply_aks_system_pool_warnings_distinguishes_same_name_different_kinds(caplog):
+    dep_scan = _make_scan(name="metrics", kind="Deployment", system_pools={"nodepool1": 2})
+    sts_scan = _make_scan(name="metrics", kind="StatefulSet", system_pools={"nodepool1": 2})
+
+    with caplog.at_level(logging.WARNING, logger="krr"):
+        apply_aks_system_pool_warnings([dep_scan, sts_scan])
+
+    assert AKS_SYSTEM_POOL_WARNING in dep_scan.object.warnings
+    assert AKS_SYSTEM_POOL_WARNING in sts_scan.object.warnings
+    messages = [record.message for record in caplog.records]
+    assert len(messages) == 1
+    assert "2 workloads" in messages[0]
