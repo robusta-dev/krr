@@ -255,7 +255,7 @@ kubectl logs -n krr-system deployment/krr-enforcer-krr-enforcer -f
 In this folder, with Python 3.12 and Poetry 1.8.5 (`pip install poetry==1.8.5`):
 
 1. Change the version:
-   - package with a version in `pyproject.toml`: `poetry add <package>@<version> --lock`
+   - package with a version in `pyproject.toml`: `poetry add <package>@<version> --lock` (for a test package, add `--group dev`)
    - any other package: `poetry update <package> --lock`
 2. Update the file the Docker image installs from: `poetry export -o requirements.txt`
 3. Test: `poetry install && poetry run pytest`
