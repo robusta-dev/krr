@@ -1,5 +1,5 @@
 # Everything in requirements.txt, with hashes, for build-on-release.yml. Generated from poetry.lock.
-# To regenerate, replace everything below these three lines with the output of (Poetry 1.8.5):
+# To regenerate, replace everything below these three lines with the output of (Poetry 2.5.3 with poetry-plugin-export):
 # poetry export -f requirements.txt
 about-time==4.2.1 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
     --hash=sha256:6a538862d33ce67d997429d14998310e1dbfda6cb7d9bbfbf799c4709847fece \
@@ -443,7 +443,7 @@ slack-sdk==3.27.1 ; python_version >= "3.10" and python_full_version <= "3.12.9"
 tenacity==9.0.0 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
     --hash=sha256:807f37ca97d62aa361264d497b0e31e92b8027044942bfa756160d908320d73b \
     --hash=sha256:93de0c98785b27fcf659856aa9f54bfbd399e29969b0621bc7f762bd441b4539
-typer[all]==0.7.0 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
+typer==0.7.0 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
     --hash=sha256:b5e704f4e48ec263de1c0b3a2387cd405a13767d2f907f44c1a08cbad96f606d \
     --hash=sha256:ff797846578a9f2a201b53442aedeb543319466870fbe1c701eab66dd7681165
 typing-extensions==4.16.0 ; python_version >= "3.10" and python_full_version <= "3.12.9" \

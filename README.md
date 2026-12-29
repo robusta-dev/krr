@@ -808,11 +808,11 @@ _We use pytest to run tests._
 
 1. Install the project manually (see above)
 2. Navigate to the project root directory
-3. Install [poetry](https://python-poetry.org/docs/#installing-with-the-official-installer)
+3. Install [poetry](https://python-poetry.org/docs/#installing-with-the-official-installer) 2.4 or higher
 4. Install dev dependencies:
 
 ```sh
-poetry install --group dev
+poetry install
 ```
 
 5. Install robusta_krr as editable dependency:

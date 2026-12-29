@@ -5,11 +5,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-  - package-ecosystem: "pip"
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "uv"
     directory: "/enforcer"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
   - package-ecosystem: "docker"
     directory: "/enforcer"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7

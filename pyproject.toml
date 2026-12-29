@@ -6,6 +6,7 @@ authors = ["Pavel Zhukov <33721692+LeaveMyYard@users.noreply.github.com>"]
 license = "MIT"
 readme = "README.md"
 packages = [{ include = "robusta_krr" }]
+requires-poetry = ">=2.4.0"  # older versions ignore min-release-age in poetry.toml
 
 [tool.black]
 line-length = 120

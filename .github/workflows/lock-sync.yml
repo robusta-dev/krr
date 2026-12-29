@@ -22,14 +22,13 @@ jobs:
         python-version: '3.12'
 
     - name: Install Poetry
-      run: pip install poetry==1.8.5
+      run: pip install poetry==2.5.3 poetry-plugin-export==1.10.2
 
     - name: Check poetry.lock matches pyproject.toml
       run: poetry check --lock
 
     - name: Check requirements.txt matches poetry.lock
       run: |
-        poetry config warnings.export false
         diff -u \
           <(poetry export -f requirements.txt --without-hashes | sed -E 's/\[[^]]*\]//; s/ *;.*//' | sort) \
           <(grep -vE '^\s*(#|$)' requirements.txt | sed -E 's/\[[^]]*\]//; s/ *;.*//' | sort) \
@@ -37,7 +36,6 @@ jobs:
 
     - name: Check .github/release-requirements.txt matches poetry.lock
       run: |
-        poetry config warnings.export false
         diff -u \
           <(poetry export -f requirements.txt) \
           <(tail -n +4 .github/release-requirements.txt) \
