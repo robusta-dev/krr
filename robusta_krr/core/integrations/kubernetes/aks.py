@@ -93,6 +93,8 @@ def _match_term_pools(
     expressions = list(_get_attr(term, "match_expressions", "matchExpressions") or [])
     term_pools = set(candidate_pools)
     term_allows_non_system = allows_non_system
+    in_by_key: dict[str, set[str]] = {}
+    notin_by_key: dict[str, set[str]] = {}
 
     for expr in expressions:
         key = getattr(expr, "key", None)
@@ -111,11 +113,18 @@ def _match_term_pools(
                 term_pools = set()
         elif key in (AKS_AGENTPOOL_LABEL, AKS_LEGACY_AGENTPOOL_LABEL):
             if operator == "In":
-                term_pools &= values
-                if values <= system_pool_names:
-                    term_allows_non_system = False
+                in_by_key[key] = (in_by_key[key] & values) if key in in_by_key else set(values)
             elif operator == "NotIn":
-                term_pools -= values
+                notin_by_key.setdefault(key, set()).update(values)
+
+    for notin_vals in notin_by_key.values():
+        term_pools -= notin_vals
+
+    for key, in_vals in in_by_key.items():
+        effective_vals = in_vals - notin_by_key.get(key, set())
+        term_pools &= effective_vals
+        if effective_vals <= system_pool_names:
+            term_allows_non_system = False
 
     return term_pools, term_allows_non_system
 

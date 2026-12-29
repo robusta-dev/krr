@@ -438,3 +438,27 @@ def test_list_all_groupedjobs_requires_all_members_confined():
     by_name = {obj.name: obj for obj in objects}
     assert by_name["app=all-sys"]._aks_system_pools == {"sys1": 2}
     assert by_name["app=mixed"]._aks_system_pools == {}
+
+
+def test_match_aks_system_pools_intersects_multiple_agentpool_in_expressions():
+    pools = {"sys1": 2, "sys2": 3}
+    affinity_term = SimpleNamespace(
+        match_expressions=[
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "user1"]),
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "user2"]),
+        ]
+    )
+    dep = _make_deployment(terms=[affinity_term])
+    assert match_aks_system_pools(dep, "Deployment", pools, False) == {"sys1": 2}
+
+
+def test_match_aks_system_pools_applies_notin_to_agentpool_in_expression():
+    pools = {"sys1": 2, "sys2": 3}
+    affinity_term = SimpleNamespace(
+        match_expressions=[
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="In", values=["sys1", "user1"]),
+            SimpleNamespace(key=AKS_AGENTPOOL_LABEL, operator="NotIn", values=["user1"]),
+        ]
+    )
+    dep = _make_deployment(terms=[affinity_term])
+    assert match_aks_system_pools(dep, "Deployment", pools, False) == {"sys1": 2}
