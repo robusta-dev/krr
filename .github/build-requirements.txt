@@ -1,7 +1,7 @@
 # PyInstaller and its dependencies for build-on-release.yml, constrained by requirements.txt.
 # To regenerate, replace everything below these four lines with the output of:
 # echo "pyinstaller" | uv pip compile - -c <(sed -E "s/ *;.*//" requirements.txt) --quiet --generate-hashes --no-annotate --no-header --universal --python-version 3.11 --exclude-newer "7 days"
-# To take a package sooner, add for it and for each dependency that is also too new: --exclude-newer-package <package>=false
+# To take a package sooner, raise or add its minimum version in that command, then for one run add, for it and for each dependency that is also too new: --exclude-newer-package <package>=false
 altgraph==0.17.5 \
     --hash=sha256:c87b395dd12fabde9c99573a9749d67da8d29ef9de0125c7f536699b4a9bc9e7 \
     --hash=sha256:f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597

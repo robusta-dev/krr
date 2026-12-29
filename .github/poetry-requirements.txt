@@ -1,7 +1,7 @@
 # Poetry and its export plugin for pytest-on-push.yml and lock-sync.yml.
 # To regenerate, replace everything below these four lines with the output of:
 # printf "poetry==2.5.3\npoetry-plugin-export==1.10.2\n" | uv pip compile - --quiet --generate-hashes --no-annotate --no-header --universal --python-version 3.10 --exclude-newer "7 days"
-# To take a package sooner, add for it and for each dependency that is also too new: --exclude-newer-package <package>=false
+# To take a package sooner, raise or add its minimum version in that command, then for one run add, for it and for each dependency that is also too new: --exclude-newer-package <package>=false
 anyio==4.16.0 ; sys_platform != 'emscripten' \
     --hash=sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb \
     --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
