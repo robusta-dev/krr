@@ -3,9 +3,12 @@ name: Lock Sync
 on:
   pull_request:
     paths:
-      - 'pyproject.toml'
+      - '**/pyproject.toml'
+      - '**/uv.toml'
       - 'uv.lock'
       - 'requirements.txt'
+      - '.github/build-requirements.*'
+      - 'enforcer/requirements*'
       - 'scripts/release_wait.py'
       - 'Makefile'
       - '.github/workflows/lock-sync.yml'
@@ -36,3 +39,11 @@ jobs:
         make export-requirements PINNED_UV=uv
         git diff --exit-code requirements.txt \
           || { echo "requirements.txt is out of sync with uv.lock - regenerate it with 'make export-requirements'"; exit 1; }
+
+    # A compile keeps each pin that still fits, so it rewrites a file where a pin is newer than the wait allows or does
+    # not fit its .in file, or where the command in its header took other flags.
+    - name: Check the compiled requirements files match their .in files within the wait
+      run: |
+        make compile-requirements PINNED_UV=uv
+        git diff --exit-code .github/build-requirements.txt 'enforcer/requirements*.txt' \
+          || { echo "compiled requirements files are out of date - regenerate them with 'make compile-requirements'"; exit 1; }
