@@ -1,6 +1,6 @@
 """The wait on new package versions in pyproject.toml. check fails a wait under 7 days, or an exception that is not a
-quoted package name dated no later than tomorrow. prune deletes each exception line the wait has passed, which would
-otherwise hold its package back at its date."""
+quoted package name dated no later than tomorrow, or a wait set in any table other than [tool.uv]. prune deletes
+each exception line the wait has passed, which would otherwise hold its package back at its date."""
 
 import re
 import sys
@@ -10,6 +10,20 @@ from pathlib import Path
 
 # The one form of an exception line, so that check accepts only lines that prune can delete.
 EXCEPTION = re.compile(r'^"([\w.-]+)" = "(\d{4}-\d\d-\d\d)T00:00:00Z".*\n?', re.MULTILINE)
+
+
+def waits(value, where=""):
+    """The dotted path of each wait setting in the file."""
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from waits(item, f"{where}[{index}]")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            inner = f"{where}.{key}".lstrip(".")
+            if key in ("exclude-newer", "exclude-newer-package"):
+                yield inner
+            yield from waits(item, inner)
+
 
 path = Path("pyproject.toml")
 text = path.read_text()
@@ -21,6 +35,9 @@ if sys.argv[1:] == ["prune"]:
     cutoff = str(today - timedelta(days=wait))
     path.write_text(EXCEPTION.sub(lambda line: "" if line[2] <= cutoff else line[0], text))
 else:
+    extra = set(waits(tomllib.loads(text))) - {"tool.uv.exclude-newer", "tool.uv.exclude-newer-package"}
+    if extra:
+        sys.exit(f"pyproject.toml: set the wait only under [tool.uv], not at {', '.join(sorted(extra))}")
     dates = dict(EXCEPTION.findall(text))
     lines = {name: f"{date}T00:00:00Z" for name, date in dates.items()}
     tomorrow = str(today + timedelta(days=1))
