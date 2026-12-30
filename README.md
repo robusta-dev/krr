@@ -806,26 +806,21 @@ Look into the [examples](https://github.com/robusta-dev/krr/tree/main/examples) 
 
 _We use pytest to run tests._
 
-1. Install the project manually (see above)
-2. Navigate to the project root directory
-3. Install [poetry](https://python-poetry.org/docs/#installing-with-the-official-installer) 2.4 or higher
-4. Install dev dependencies:
+1. Clone the repo and navigate to the project root directory
+2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.9.17 or higher
+3. Install the project and its dev dependencies:
 
 ```sh
-poetry install
+uv sync
 ```
 
-5. Install robusta_krr as editable dependency:
+4. Run the tests:
 
 ```sh
-pip install -e .
+uv run pytest
 ```
 
-6. Run the tests:
-
-```sh
-poetry run pytest
-```
+To update the dependencies, run `make update-deps`. To take a CVE fix sooner, follow the comment under `[tool.uv.exclude-newer-package]` in `pyproject.toml`.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

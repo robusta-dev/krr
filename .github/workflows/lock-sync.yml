@@ -4,10 +4,11 @@ on:
   pull_request:
     paths:
       - 'pyproject.toml'
-      - 'poetry.lock'
+      - 'uv.lock'
       - 'requirements.txt'
-      - '.github/release-requirements.txt'
-      - '.github/poetry-requirements.txt'
+      - 'scripts/release_wait.py'
+      - 'Makefile'
+      - '.github/workflows/lock-sync.yml'
 
 jobs:
   check:
@@ -17,28 +18,21 @@ jobs:
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-    - name: Set up Python
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        python-version: '3.12'
+        version: "0.14.0"
+        # SHA-256 of the uv download for this version and runner; update with the version
+        checksum: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
 
-    - name: Install Poetry
+    - name: Check the wait on new package versions
+      run: uv run --no-project --python '>=3.11' scripts/release_wait.py check
+
+    - name: Check uv.lock matches pyproject.toml
+      run: uv lock --check
+
+    - name: Check requirements.txt matches uv.lock
       run: |
-        pip install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
-
-    - name: Check poetry.lock matches pyproject.toml
-      run: poetry check --lock
-
-    - name: Check requirements.txt matches poetry.lock
-      run: |
-        diff -u \
-          <(poetry export -f requirements.txt --without-hashes | sed -E 's/\[[^]]*\]//; s/ *;.*//' | sort) \
-          <(grep -vE '^\s*(#|$)' requirements.txt | sed -E 's/\[[^]]*\]//; s/ *;.*//' | sort) \
-          || { echo "requirements.txt is out of sync with poetry.lock - regenerate it with 'poetry export'"; exit 1; }
-
-    - name: Check .github/release-requirements.txt matches poetry.lock
-      run: |
-        diff -u \
-          <(poetry export -f requirements.txt) \
-          <(tail -n +4 .github/release-requirements.txt) \
-          || { echo ".github/release-requirements.txt is out of sync with poetry.lock - regenerate it with 'poetry export'"; exit 1; }
+        make export-requirements PINNED_UV=uv
+        git diff --exit-code requirements.txt \
+          || { echo "requirements.txt is out of sync with uv.lock - regenerate it with 'make export-requirements'"; exit 1; }

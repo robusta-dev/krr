@@ -17,12 +17,16 @@ RUN apt-get update && \
 # Set the working directory
 WORKDIR /app
 
-COPY ./requirements.txt requirements.txt
-
-# grapheme has no wheel: it is built with the setuptools version in requirements.txt.
+# Install the packages of uv.lock. The export, unlike uv sync, does not hold the image's Python to
+# requires-python. grapheme has no wheel: it is built with the setuptools version in uv.lock.
 # Then drop pip and the copy that ensurepip bundles: krr never calls pip at runtime.
-RUN pip install --no-cache-dir -c requirements.txt setuptools \
-    && pip install --no-cache-dir --no-build-isolation -r requirements.txt \
+RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    uv export --locked --no-dev --no-emit-project --output-file /tmp/requirements.txt --quiet \
+    && uv pip install --system --no-cache --compile-bytecode --require-hashes --no-deps \
+      --build-constraints /tmp/requirements.txt -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt \
     && rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
     && pip uninstall -y pip
 
@@ -61,5 +65,5 @@ RUN rm -rf /var/lib/apt/lists/* \
     && bash -c 'echo bash-ok' \
     && echo "purge verified"
 
-# Run the application using 'poetry run krr simple'
+# Run 'krr simple'
 CMD ["python", "krr.py", "simple"]

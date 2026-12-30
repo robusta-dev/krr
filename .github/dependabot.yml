@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # Root PRs need requirements.txt re-exported to pass lock-sync
-  - package-ecosystem: "pip"
+  # Root PRs need requirements.txt re-exported (make export-requirements) to pass lock-sync
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"

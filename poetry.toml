@@ -1,5 +1,0 @@
-[solver]
-# Pick only versions released at least 7 days ago. To take an urgent fix sooner, raise or add the package's
-# minimum version in pyproject.toml, then run this, naming every dependency that is also too new:
-# POETRY_SOLVER_MIN_RELEASE_AGE_EXCLUDE=<package>,<dependency> poetry lock
-min-release-age = 7

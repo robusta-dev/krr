@@ -15,15 +15,18 @@ jobs:
       with:
         python-version: '3.10'
 
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.14.0"
+        # SHA-256 of the uv download for this version and runner; update with the version
+        checksum: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
+
     - name: Install dependencies
       run: |
-        # Poetry gets its own venv: it needs other versions of some of krr's dependencies.
-        python -m venv "$RUNNER_TEMP/poetry"
-        "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
-        "$RUNNER_TEMP/poetry/bin/poetry" config virtualenvs.create false
-        "$RUNNER_TEMP/poetry/bin/poetry" install
-        pip check
+        uv sync --locked --python "$(which python)"
+        uv pip check
 
     - name: Test with pytest
       run: |
-        pytest tests
+        uv run --no-sync pytest tests

@@ -1,6 +1,7 @@
 # Only the paths the Dockerfile copies.
 *
-!requirements.txt
+!pyproject.toml
+!uv.lock
 !krr.py
 !robusta_krr/
 !intro.txt

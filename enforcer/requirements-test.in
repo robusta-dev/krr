@@ -1,6 +1,5 @@
-# Compiled into requirements-test.txt: after an edit, run from this directory
-# uv pip compile requirements-test.in -o requirements-test.txt --generate-hashes --universal --python-version 3.10 --exclude-newer 7d
-# To take a fix released less than 7 days ago, follow requirements.in, but raise here a package that requirements.txt does not list.
+# Compiled into requirements-test.txt: after an edit, run make compile-requirements.
+# To take a CVE fix sooner, follow the comment under [tool.uv.exclude-newer-package] in ../pyproject.toml.
 -c requirements.txt
 pytest==9.2.0
 pytest-httpserver==1.2.0
