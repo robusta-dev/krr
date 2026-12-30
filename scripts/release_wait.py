@@ -1,7 +1,7 @@
 """The wait on new package versions in pyproject.toml. check fails a wait under 7 days, or an exception that is not a
-quoted package name dated no later than tomorrow, or a wait set in a table under [tool.uv], or a uv.toml anywhere or
-[tool.uv] in another pyproject.toml, which uv can read instead. prune deletes each exception line the wait has passed,
-which would otherwise hold its package back at its date."""
+quoted package name dated no later than tomorrow, or a wait set in a table nested below [tool.uv], or a tracked uv.toml
+or [tool.uv] in another tracked pyproject.toml, which uv can read instead. prune deletes each exception line the wait
+has passed, which would otherwise hold its package back at its date."""
 
 import re
 import subprocess
@@ -37,6 +37,7 @@ if sys.argv[1:] == ["prune"]:
     cutoff = str(today - timedelta(days=wait))
     path.write_text(EXCEPTION.sub(lambda line: "" if line[2] <= cutoff else line[0], text))
 else:
+    # Tracked files only, to skip ignored directories such as .venv.
     configs = subprocess.check_output(
         ["git", "ls-files", "-z", ":(glob)**/uv.toml", ":(glob)**/pyproject.toml"], text=True
     )
