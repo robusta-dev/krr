@@ -609,10 +609,10 @@ Additional optional parameters are:
 <details id="coralogix-managed-prometheus">
 <summary>Coralogix Managed Prometheus</summary>
 
-For Coralogix managed Prometheus you need to specify your Prometheus link and add the flag coralogix_token with your Logs Query Key
+For Coralogix managed Prometheus you need to specify your Prometheus link and add the flag --coralogix-token with your Logs Query Key
 
 ```sh
-python krr.py simple -p "https://prom-api.coralogix..." --coralogix_token
+python krr.py simple -p "https://prom-api.coralogix..." --coralogix-token LOGS_QUERY_KEY
 ```
 
 <p ><a href="#scanning-with-a-centralized-prometheus">See here about configuring labels for centralized prometheus</a></p>
