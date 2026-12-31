@@ -1,7 +1,6 @@
 name: Lock Sync
 
-# Runs on every pull request: a workflow skipped by a path filter leaves a required check pending.
-# The weekly run removes exclude-newer-package lines that are past their date.
+# Pull requests and pushes to main check every uv.lock against the 7-day wait. The weekly run removes exclude-newer-package lines that are past their date.
 on:
   pull_request:
   push:

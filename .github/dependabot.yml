@@ -13,6 +13,16 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      # requires-python and the Dockerfile's paths are for Python 3.12
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: "docker"
     directory: "/enforcer"
     schedule:
       interval: "weekly"

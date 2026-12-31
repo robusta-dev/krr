@@ -30,14 +30,11 @@ jobs:
       run: |
         uv run --no-sync pytest
 
-    - name: Build Docker image
-      run: docker build -t krr-enforcer:test enforcer
-
     - name: Test the Docker image
       run: |
-        docker build --target test -t krr-enforcer:tests enforcer
+        docker build --target test -t krr-enforcer:test enforcer
         docker run --rm \
           -v "$PWD/enforcer/tests:/app/enforcer/tests:ro" \
           -v "$PWD/enforcer/pytest.ini:/app/enforcer/pytest.ini:ro" \
-          krr-enforcer:tests \
+          krr-enforcer:test \
           python -m pytest -p no:cacheprovider

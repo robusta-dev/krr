@@ -1,3 +1,5 @@
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+
 # Use the official Python 3.12 slim image as the base image
 FROM python:3.12-slim AS builder
 ENV LANG=C.UTF-8
@@ -19,7 +21,7 @@ WORKDIR /app
 
 # Install the dependencies in uv.lock into /app/venv, on the image's Python. Then drop
 # the system pip and the copy that ensurepip bundles: krr never calls pip at runtime.
-RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never \
