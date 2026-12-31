@@ -1,7 +1,6 @@
 version: 2
 updates:
-  # To pass lock-sync, root PRs need requirements.txt re-exported (make export-requirements), and a PR whose compiled
-  # requirements files differ from a fresh compile needs them rebuilt (make compile-requirements)
+  # Root PRs need requirements.txt re-exported (make export-requirements) to pass lock-sync
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
