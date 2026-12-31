@@ -1,15 +1,8 @@
 name: Lock Sync
 
+# Runs on every pull request: a workflow skipped by a path filter leaves a required check pending.
 on:
   pull_request:
-    paths:
-      - 'pyproject.toml'
-      - 'uv.toml'
-      - 'uv.lock'
-      - 'requirements.txt'
-      - 'scripts/release_wait.py'
-      - 'Makefile'
-      - '.github/workflows/lock-sync.yml'
 
 jobs:
   check:
