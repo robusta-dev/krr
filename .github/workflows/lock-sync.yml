@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'pyproject.toml'
+      - 'uv.toml'
       - 'uv.lock'
       - 'requirements.txt'
       - 'scripts/release_wait.py'
