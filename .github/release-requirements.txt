@@ -209,9 +209,9 @@ pandas==2.2.2 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
 prometheus-api-client==0.7.2 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
     --hash=sha256:826bec5b765dfde2127f5d24a8e6d4dbfd0f5fab3f70b552562c843220faa042 \
     --hash=sha256:ddc79ca905c6001aac31a15c42d362d410ce38847e762cecc56edc79c6012e05
-prometrix==0.2.12 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
-    --hash=sha256:234ca13fc3fc9438dc31ba44d9d5ab65ccf465906c6fc69bc16531a007b21291 \
-    --hash=sha256:7f661a86c98a1312180522c0583566ca37f0e87c97d1de67818a90e431e622e2
+prometrix==0.2.13 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
+    --hash=sha256:d60a3a5a81e3c4bc5b4725f4e7739eda1e9b5bd6f644dc1a2c8a6a262b590acd \
+    --hash=sha256:f16b6b2de4e03374634c3468185a7c09cb45fe5fed67011764522c981e7f68bc
 pyasn1-modules==0.4.2 ; python_version >= "3.10" and python_full_version <= "3.12.9" \
     --hash=sha256:29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a \
     --hash=sha256:677091de870a80aae844b1ca6134f54652fa2c8c5a52aa396440ac3106e941e6
