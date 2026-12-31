@@ -67,7 +67,7 @@ class ClusterLoader:
             A list of namespace that will be scanned
         """
         # just return the list if it's already initialized
-        if self.__namespaces != None:
+        if self.__namespaces is not None:
             return self.__namespaces
 
         setting_ns = settings.namespaces
