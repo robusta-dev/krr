@@ -11,7 +11,7 @@ dependencies = [
     "typer[all]>=0.7.0,<0.8",
     "pydantic>=1.10.7,<2",
     "kubernetes>=26.1.0,<27",
-    # prometrix 0.2.13 needs prometheus-api-client 0.7; together they drop Pillow (CVE-2026-112390 and 28 more, fixed only in 13.0.0)
+    # prometrix 0.2.13 needs prometheus-api-client 0.7; together they drop Pillow (CVE-2026-112390, fixed only in 13.0.0)
     "prometheus-api-client>=0.7.0,<0.8",
     "numpy>=1.26.4,<1.27.0",
     "alive-progress>=3.1.2,<4",

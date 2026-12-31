@@ -236,7 +236,7 @@ uv run --no-dev krr.py --help
 ```
 
 From source, run the `krr.py` script rather than the `krr` entry point: the script adds the custom certificate set in `CERTIFICATE`.
-All above examples show running command as `krr ...`, replace it with `uv run --no-dev krr.py ...` if you are using a manual installation.
+Examples in these docs run `krr ...` or `python krr.py ...`; with a manual installation, replace either with `uv run --no-dev krr.py ...`.
 
 </details>
 

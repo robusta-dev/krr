@@ -100,8 +100,10 @@ jobs:
       if: matrix.os == 'macos-latest'
       shell: bash
       run: |
-        # Nothing krr uses needs pkg_resources (setuptools >= 82 no longer ships it), so keep it and
-        # PyInstaller's pyi_rth_pkgres startup hook out of the bundle.
+        # setuptools >= 81 no longer ships pkg_resources, but upgrading the runner's preinstalled
+        # setuptools leaves an empty pkg_resources/ dir behind. PyInstaller then bundles it as a
+        # namespace package plus its pyi_rth_pkgres hook, which crashes the binary on startup.
+        # Nothing krr uses needs pkg_resources, so keep it out of the bundle.
         uv run --no-sync pyinstaller --target-architecture arm64 --exclude-module pkg_resources krr.py
         mkdir -p ./dist/krr/grapheme/data
         cp $(uv run --no-sync python -c "import grapheme; print(grapheme.__path__[0] + '/data/grapheme_break_property.json')") ./dist/krr/grapheme/data/grapheme_break_property.json
