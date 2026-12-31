@@ -1,3 +1,4 @@
+# The tag is the floor of required-version in enforcer/pyproject.toml: change both together
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 FROM python:3.12-alpine AS app

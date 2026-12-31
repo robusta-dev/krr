@@ -28,5 +28,6 @@ dev = [
 
 [tool.uv]
 package = false
+# The floor is the uv image tag in enforcer/Dockerfile: change both together
 required-version = ">=0.14.0"
 exclude-newer = "7 days"
