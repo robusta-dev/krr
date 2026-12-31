@@ -18,6 +18,7 @@ import json
 import traceback
 from robusta_krr.core.abstract.strategies import ResourceRecommendation, RunResult
 from robusta_krr.core.integrations.kubernetes import KubernetesLoader
+from robusta_krr.core.integrations.kubernetes.aks import apply_aks_system_pool_warnings
 from robusta_krr.core.integrations.prometheus import ClusterNotSpecifiedException, PrometheusMetricsLoader
 from robusta_krr.core.models.config import settings
 from robusta_krr.core.models.objects import K8sObjectData
@@ -447,6 +448,7 @@ class Runner:
             scans = await asyncio.gather(*[self._gather_object_allocations(k8s_object) for k8s_object in workloads])
 
         successful_scans = [scan for scan in scans if scan is not None]
+        apply_aks_system_pool_warnings(successful_scans)
 
         if len(scans) == 0:
             logger.warning("Current filters resulted in no objects available to scan.")
