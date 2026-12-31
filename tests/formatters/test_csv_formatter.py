@@ -5,8 +5,10 @@ from typing import Any
 
 import pytest
 
+from robusta_krr.core.models import config
 from robusta_krr.core.models.config import Config
 from robusta_krr.core.models.result import Result
+from robusta_krr.core.runner import Runner
 from robusta_krr.formatters.csv import csv_exporter
 
 RESULT = """
@@ -289,3 +291,39 @@ def test_csv_row_value(override_config: dict[str, Any], expected_first_row: list
 
     first_row: dict[str, Any] = next(reader)
     assert first_row == expected_first_row
+
+
+@pytest.fixture
+def html_result(monkeypatch: pytest.MonkeyPatch) -> Result:
+    data = json.loads(RESULT)
+    data["config"].update(format="html", log_to_stderr=True, publish_scan_url=None, azureblob_output=None)
+    result = Result(**data)
+    monkeypatch.setattr(config, "_config", result.config)
+    monkeypatch.setenv("COLUMNS", "200")
+    return result
+
+
+def test_html_formatter_does_not_print(html_result: Result, capsys: pytest.CaptureFixture[str]) -> None:
+    output = html_result.format("html")
+
+    assert output.startswith("<!DOCTYPE html>")
+    assert output.count("tests data") == 1
+    assert output.count("mock-object-1") == 1
+    assert '<span style="' in output
+    assert capsys.readouterr() == ("", "")
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_runner_prints_only_html(html_result: Result, capsys: pytest.CaptureFixture[str], quiet: bool) -> None:
+    assert html_result.config is not None
+    html_result.config.quiet = quiet
+    expected = html_result.format("html")
+    capsys.readouterr()
+
+    runner = Runner.__new__(Runner)
+    runner.errors = []
+    runner._process_result(html_result)
+
+    captured = capsys.readouterr()
+    assert captured.out == expected + "\n"
+    assert captured.err == ""

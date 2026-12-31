@@ -9,5 +9,6 @@ from .table import table
 def html(result: Result) -> str:
     console = Console(record=True)
     table_output = table(result)
-    console.print(table_output)
+    with console.capture():
+        console.print(table_output)
     return console.export_html(inline_styles=True)
