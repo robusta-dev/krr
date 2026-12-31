@@ -352,7 +352,6 @@ def load_commands() -> None:
                 ),
                 **strategy_args,
             ) -> None:
-                f"""Run KRR using the `{_strategy_name}` strategy"""
                 if not show_severity and format != "csv":
                     raise click.BadOptionUsage("--exclude-severity", "--exclude-severity works only with format=csv")
 
@@ -438,7 +437,10 @@ def load_commands() -> None:
                 ]
             )
 
-            app.command(rich_help_panel="Strategies")(run_strategy)
+            app.command(
+                help=f"Run KRR using the `{_strategy_name}` strategy",
+                rich_help_panel="Strategies",
+            )(run_strategy)
 
         strategy_wrapper()
 
