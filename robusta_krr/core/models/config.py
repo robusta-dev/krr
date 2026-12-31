@@ -33,7 +33,9 @@ class Config(pd.BaseSettings):
 
     # Value settings
     cpu_min_value: int = pd.Field(10, ge=0)  # in millicores
-    memory_min_value: int = pd.Field(100, ge=0)  # in megabytes
+    memory_min_value: int = pd.Field(100, ge=0)  # in mebibytes (MiB)
+    cpu_round_increment: Optional[int] = pd.Field(None, ge=1)  # in millicores
+    memory_round_increment: Optional[int] = pd.Field(None, ge=1)  # in mebibytes (MiB)
 
     # Prometheus Settings
     prometheus_url: Optional[str] = pd.Field(None)
@@ -105,6 +107,14 @@ class Config(pd.BaseSettings):
     @property
     def Formatter(self) -> formatters.FormatterFunc:
         return formatters.find(self.format)
+
+    @pd.validator("cpu_round_increment", "memory_round_increment", pre=True)
+    def validate_round_increment(cls, v: Any) -> Any:
+        if v is None:
+            return None
+        if isinstance(v, bool) or isinstance(v, float):
+            raise ValueError("must be an integer >= 1")
+        return v
 
     @pd.validator("prometheus_url")
     def validate_prometheus_url(cls, v: Optional[str]):
