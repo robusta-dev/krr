@@ -18,28 +18,31 @@ jobs:
       with:
         python-version: '3.12'
 
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
     - name: Install dependencies
       working-directory: enforcer
-      run: |
-        pip install -r requirements.txt
-        pip install -r requirements-test.txt
-        pip check
+      run: uv sync --locked --python "$(which python)"
 
     - name: Test with pytest
       working-directory: enforcer
       run: |
-        pytest
+        uv run --no-sync pytest
 
     - name: Build Docker image
       run: docker build -t krr-enforcer:test enforcer
 
     - name: Test the Docker image
       run: |
-        pip install --target /tmp/testdeps --platform musllinux_1_2_x86_64 --python-version 3.12 --only-binary=:all: -r enforcer/requirements-test.txt
+        # the image under test, with uv and the dev group added
+        docker build -t krr-enforcer:tests - <<'EOF'
+        FROM krr-enforcer:test
+        COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+        RUN UV_PYTHON_DOWNLOADS=never uv sync --locked
+        EOF
         docker run --rm \
           -v "$PWD/enforcer/tests:/app/enforcer/tests:ro" \
           -v "$PWD/enforcer/pytest.ini:/app/enforcer/pytest.ini:ro" \
-          -v /tmp/testdeps:/testdeps:ro \
-          -e PYTHONPATH=/testdeps \
-          krr-enforcer:test \
+          krr-enforcer:tests \
           python -m pytest -p no:cacheprovider

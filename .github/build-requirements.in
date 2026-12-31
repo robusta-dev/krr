@@ -1,5 +1,0 @@
-# PyInstaller for build-on-release.yml, constrained by requirements.txt. Compiled into
-# build-requirements.txt: after an edit, run make compile-requirements.
-# To take a CVE fix sooner, follow the comment under [tool.uv.exclude-newer-package] in ../pyproject.toml.
--c ../requirements.txt
-pyinstaller

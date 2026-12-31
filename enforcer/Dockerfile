@@ -16,13 +16,16 @@ WORKDIR /app/enforcer
 COPY ./*.py .
 COPY ./dal/ dal/
 COPY ./resources/ resources/
-COPY ./requirements.txt requirements.txt
+COPY ./pyproject.toml ./uv.lock ./
+ENV UV_PROJECT_ENVIRONMENT=/app/venv
 
 
-# Drop pip after installing: it vendors setuptools 70.3.0 (CVE-2025-47273)
-# and the enforcer never calls pip at runtime.
-RUN pip install --no-cache-dir -r requirements.txt \
+# Install the dependencies in uv.lock into /app/venv. Then drop the system pip, which vendors
+# setuptools 70.3.0 (CVE-2025-47273), and the copy that ensurepip bundles: the enforcer never
+# calls pip at runtime.
+RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
+    UV_PYTHON_DOWNLOADS=never uv sync --locked --no-dev --compile-bytecode --no-cache \
     && rm -rf /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
-    && pip uninstall -y pip
+    && /usr/local/bin/python -m pip uninstall -y pip
 
 CMD ["python", "enforcer_main.py"]

@@ -3,7 +3,8 @@
 !*.py
 !dal/
 !resources/
-!requirements.txt
+!pyproject.toml
+!uv.lock
 **/__pycache__
 **/*.pyc
 **/.DS_Store

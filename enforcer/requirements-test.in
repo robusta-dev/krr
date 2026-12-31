@@ -1,5 +1,0 @@
-# Compiled into requirements-test.txt: after an edit, run make compile-requirements.
-# To take a CVE fix sooner, follow the comment under [tool.uv.exclude-newer-package] in ../pyproject.toml.
--c requirements.txt
-pytest==9.2.0
-pytest-httpserver==1.2.0

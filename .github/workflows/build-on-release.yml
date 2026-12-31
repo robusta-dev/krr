@@ -21,16 +21,6 @@ jobs:
         # The Intel binary still runs on macOS 10.13+: minimum versions come from the prebuilt
         # Python, wheels and PyInstaller bootloader, not from the runner's macOS version.
         os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
-        # SHA-256 of the uv download each runner fetches; update with the uv version below.
-        include:
-          - os: ubuntu-latest
-            uv-checksum: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
-          - os: windows-latest
-            uv-checksum: 4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f
-          - os: macos-latest
-            uv-checksum: 9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
-          - os: macos-15-intel
-            uv-checksum: 07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45
 
     runs-on: ${{ matrix.os }}
 
@@ -40,23 +30,19 @@ jobs:
         persist-credentials: false
 
     - name: Set up Python
+      id: python
       uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
       with:
         python-version: '3.11'
 
     - name: Set up uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      with:
-        version: "0.14.0"
-        checksum: ${{ matrix.uv-checksum }}
 
     - name: Install dependencies
       shell: bash
-      run: |
-        uv export --locked --no-dev --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt" --quiet
-        uv pip install --system --require-hashes --only-binary :all: -r .github/build-requirements.txt
-        # grapheme has no wheel: it is built with the setuptools version in uv.lock
-        uv pip install --system --require-hashes --no-deps --build-constraints "$RUNNER_TEMP/requirements.txt" -r "$RUNNER_TEMP/requirements.txt"
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+      run: uv sync --locked --no-dev --group build --no-install-project --python "$PYTHON"
 
     - name: Install dependancies (Linux)
       if: matrix.os == 'ubuntu-latest'
@@ -112,23 +98,18 @@ jobs:
       if: matrix.os == 'macos-latest'
       shell: bash
       run: |
-        # setuptools >= 81 no longer ships pkg_resources, but upgrading the runner's preinstalled
-        # setuptools leaves an empty pkg_resources/ dir behind. PyInstaller then bundles it as a
-        # namespace package plus its pyi_rth_pkgres hook, which crashes the binary on startup.
-        # Nothing krr uses needs pkg_resources, so keep it out of the bundle.
-        pyinstaller --target-architecture arm64 --exclude-module pkg_resources krr.py
+        uv run --no-sync pyinstaller --target-architecture arm64 krr.py
         mkdir -p ./dist/krr/grapheme/data
-        cp $(python -c "import grapheme; print(grapheme.__path__[0] + '/data/grapheme_break_property.json')") ./dist/krr/grapheme/data/grapheme_break_property.json
+        cp $(uv run --no-sync python -c "import grapheme; print(grapheme.__path__[0] + '/data/grapheme_break_property.json')") ./dist/krr/grapheme/data/grapheme_break_property.json
         cp ./intro.txt ./dist/krr/intro.txt
 
     - name: Build with PyInstaller
       if: matrix.os != 'macos-latest'
       shell: bash
       run: |
-        # see the macos-latest build step for why pkg_resources is excluded
-        pyinstaller --exclude-module pkg_resources krr.py
+        uv run --no-sync pyinstaller krr.py
         mkdir -p ./dist/krr/grapheme/data
-        cp $(python -c "import grapheme; print(grapheme.__path__[0] + '/data/grapheme_break_property.json')") ./dist/krr/grapheme/data/grapheme_break_property.json
+        cp $(uv run --no-sync python -c "import grapheme; print(grapheme.__path__[0] + '/data/grapheme_break_property.json')") ./dist/krr/grapheme/data/grapheme_break_property.json
         cp ./intro.txt ./dist/krr/intro.txt
 
     - name: Smoke test the binary

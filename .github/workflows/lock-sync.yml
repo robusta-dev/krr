@@ -1,35 +1,17 @@
 name: Lock Sync
 
 # Runs on every pull request: a workflow skipped by a path filter leaves a required check pending.
+# The weekly run removes exclude-newer-package lines that are past their date.
 on:
   pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
 
 jobs:
-  check:
-
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-    - name: Set up uv
-      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      with:
-        version: "0.14.0"
-        # SHA-256 of the uv download for this version and runner; update with the version
-        checksum: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
-
-    - name: Check the wait on new package versions
-      run: uv run --no-project --python '>=3.11' scripts/release_wait.py check
-
-    - name: Check uv.lock and the compiled requirements files against the wait
-      run: make check-pins PINNED_UV=uv
-
-    - name: Check uv.lock matches pyproject.toml
-      run: uv lock --check
-
-    - name: Check requirements.txt matches uv.lock
-      run: |
-        make export-requirements PINNED_UV=uv
-        git diff --exit-code requirements.txt \
-          || { echo "requirements.txt is out of sync with uv.lock - regenerate it with 'make export-requirements'"; exit 1; }
+  uv-lock:
+    uses: HolmesGPT/holmesgpt/.github/workflows/uv-lock.yaml@d29e8f19a8c65528896127b3b33e628e76f76b35
+    permissions:
+      contents: write # scheduled runs only; other runs reduce it to read
+      issues: write # scheduled runs only

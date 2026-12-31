@@ -17,18 +17,15 @@ RUN apt-get update && \
 # Set the working directory
 WORKDIR /app
 
-# Install the packages of uv.lock. The export, unlike uv sync, does not hold the image's Python to
-# requires-python. grapheme has no wheel: it is built with the setuptools version in uv.lock.
-# Then drop pip and the copy that ensurepip bundles: krr never calls pip at runtime.
+# Install the dependencies in uv.lock into /app/venv, on the image's Python. Then drop
+# the system pip and the copy that ensurepip bundles: krr never calls pip at runtime.
 RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/usr/local/bin/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=uv.lock,target=uv.lock \
-    uv export --locked --no-dev --no-emit-project --output-file /tmp/requirements.txt --quiet \
-    && uv pip install --system --no-cache --compile-bytecode --require-hashes --no-deps \
-      --build-constraints /tmp/requirements.txt -r /tmp/requirements.txt \
-    && rm /tmp/requirements.txt \
+    UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never \
+    uv sync --locked --no-dev --no-install-project --compile-bytecode --no-cache \
     && rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
-    && pip uninstall -y pip
+    && /usr/local/bin/python -m pip uninstall -y pip
 
 # Copy the rest of the application code
 COPY ./krr.py krr.py
