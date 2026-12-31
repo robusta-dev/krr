@@ -14,6 +14,10 @@ exclude-newer-span = "P7D"
 [options.exclude-newer-package]
 prometrix = "2026-12-30T08:55:14Z"
 
+[[manifest.dependency-metadata]]
+name = "grapheme"
+version = "0.6.0"
+
 [[package]]
 name = "about-time"
 version = "4.2.1"

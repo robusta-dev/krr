@@ -235,7 +235,7 @@ uv sync --locked --no-dev
 uv run --no-dev krr.py --help
 ```
 
-Notice that using source code requires you to run as a python script, when installing with brew allows to run `krr`.
+From source, run the `krr.py` script rather than the `krr` entry point: the script adds the custom certificate set in `CERTIFICATE`.
 All above examples show running command as `krr ...`, replace it with `uv run --no-dev krr.py ...` if you are using a manual installation.
 
 </details>
@@ -820,7 +820,7 @@ uv sync --locked
 uv run --locked pytest tests
 ```
 
-To update the dependencies, run `uv lock --upgrade`. The enforcer is a separate uv project, so run it in `enforcer/` too. uv picks only versions released at least 7 days ago. To take a CVE fix sooner, add a line under `[tool.uv.exclude-newer-package]` in the project's `pyproject.toml` for the package, and for every dependency of it that is also too new, dated to the fix's upload time and with a comment naming the CVE, then run `uv lock --upgrade-package <package>`.
+To update the dependencies, run `uv lock --upgrade`. The enforcer is a separate uv project, so run it in `enforcer/` too. uv picks only versions released at least 7 days ago. To take a CVE fix sooner, add a line under `[tool.uv.exclude-newer-package]` in the project's `pyproject.toml` for the package, and for every dependency of it that is also too new, dated to the upload time of the last file of the fix's release, rounded up to a whole second, and with a comment naming the CVE, then run `uv lock --upgrade-package <package>`.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
