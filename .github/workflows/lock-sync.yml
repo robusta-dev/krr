@@ -22,7 +22,7 @@ jobs:
     - name: Check the wait on new package versions
       run: uv run --no-project --python '>=3.11' scripts/release_wait.py check
 
-    - name: Check the compiled requirements files against the wait
+    - name: Check uv.lock and the compiled requirements files against the wait
       run: make check-pins PINNED_UV=uv
 
     - name: Check uv.lock matches pyproject.toml
