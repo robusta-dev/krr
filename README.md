@@ -215,7 +215,7 @@ kubectl apply -f https://raw.githubusercontent.com/robusta-dev/krr/refs/heads/ma
 <details>
   <summary>From Source</summary>
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14.0 or higher
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
 2. Clone the repo:
 
 ```sh
@@ -232,11 +232,11 @@ uv sync --locked --no-dev
 5. Run the tool:
 
 ```sh
-uv run --no-dev krr.py --help
+uv run --locked --no-dev krr.py --help
 ```
 
 From source, run the `krr.py` script rather than the `krr` entry point: the script adds the custom certificate set in `CERTIFICATE`.
-Examples in these docs run `krr ...` or `python krr.py ...`; with a manual installation, replace either with `uv run --no-dev krr.py ...`.
+Examples in these docs run `krr ...` or `python krr.py ...`; with a manual installation, replace either with `uv run --locked --no-dev krr.py ...`.
 
 </details>
 
@@ -807,7 +807,7 @@ Look into the [examples](https://github.com/robusta-dev/krr/tree/main/examples) 
 _We use pytest to run tests._
 
 1. Clone the repo and navigate to the project root directory
-2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14.0 or higher
+2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
 3. Install the project and its dev dependencies:
 
 ```sh
@@ -820,7 +820,7 @@ uv sync --locked
 uv run --locked pytest tests
 ```
 
-To update the dependencies, run `uv lock --upgrade`. The enforcer is a separate uv project, so run it in `enforcer/` too. uv picks only versions released at least 7 days ago. To take a CVE fix sooner, add a line under `[tool.uv.exclude-newer-package]` in the project's `pyproject.toml` for the package, and for every dependency of it that is also too new, dated to the upload time of the last file of the fix's release, rounded up to a whole second, and with a comment naming the CVE, then run `uv lock --upgrade-package <package>`.
+To update the dependencies, run `uv lock --upgrade`. The enforcer is a separate uv project, so run it in `enforcer/` too. uv picks only versions released at least 7 days ago. To take a CVE fix sooner, add a line under `[tool.uv.exclude-newer-package]` in the project's `pyproject.toml` for the package, and for every dependency of it that is also too new, dated to the first whole second after the upload of the last file of the fix's release, with a comment naming the CVE on the same line. Then run `uv lock --upgrade-package <package>`.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

@@ -123,7 +123,7 @@ additionalEnvVars:
 
 ### Prerequisites
 - Python 3.10 or higher
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14.0 or higher
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - Access to a Kubernetes cluster
 - KRR recommendations data from Robusta UI
 
@@ -157,7 +157,7 @@ openssl x509 -req -in tls.csr -signkey tls.key -out tls.crt -days 365
 
 4. **Run the server**:
 ```bash
-uv run enforcer_main.py
+uv run --locked enforcer_main.py
 ```
 
 The server will start on `https://localhost:8443` with the following endpoints:

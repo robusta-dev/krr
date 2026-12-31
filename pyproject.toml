@@ -72,8 +72,7 @@ name = "grapheme"
 version = "0.6.0"
 
 [tool.uv.exclude-newer-package]
-# The default branch already ships 0.2.13, which is newer than the wait
-prometrix = "2026-12-30T08:55:14Z"
+prometrix = "2026-12-30T08:55:14Z"  # the default branch already ships 0.2.13
 
 [tool.uv.build-backend]
 module-root = ""
