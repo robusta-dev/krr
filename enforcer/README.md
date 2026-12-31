@@ -122,7 +122,7 @@ additionalEnvVars:
 ## Running Locally
 
 ### Prerequisites
-- Python 3.10 or higher
+- Python 3.10+
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - Access to a Kubernetes cluster
 - KRR recommendations data from Robusta UI

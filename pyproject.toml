@@ -58,6 +58,14 @@ build = ["pyinstaller"]
 line-length = 120
 target-version = ['py39']
 
+[tool.isort]
+line_length = 120
+multi_line_output = 3
+include_trailing_comma = true
+
+[tool.mypy]
+plugins = "numpy.typing.mypy_plugin,pydantic.mypy"
+
 [tool.uv]
 # The floor is the uv image tag in Dockerfile: change both together
 required-version = ">=0.14.0"
@@ -80,11 +88,3 @@ module-root = ""
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
-
-[tool.isort]
-line_length = 120
-multi_line_output = 3
-include_trailing_comma = true
-
-[tool.mypy]
-plugins = "numpy.typing.mypy_plugin,pydantic.mypy"
