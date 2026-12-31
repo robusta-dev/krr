@@ -71,8 +71,7 @@ name = "grapheme"
 version = "0.6.0"
 
 [tool.uv.exclude-newer-package]
-# 0.2.13 raises prometrix's minimum urllib3 to 2.7.0 (CVE-2026-44431, CVE-2026-44432)
-# Its last file was uploaded at 08:55:13.01, so the date is the next whole second
+# The default branch already ships 0.2.13, which is newer than the wait
 prometrix = "2026-12-30T08:55:14Z"
 
 [tool.uv.build-backend]

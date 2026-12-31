@@ -10,7 +10,7 @@ on:
 
 jobs:
   uv-lock:
-    uses: HolmesGPT/holmesgpt/.github/workflows/uv-lock.yaml@d29e8f19a8c65528896127b3b33e628e76f76b35
+    uses: HolmesGPT/holmesgpt/.github/workflows/uv-lock.yaml@159e5512f1b2aaec6f9eca74b667ee80c8cd6846
     permissions:
       contents: write # scheduled runs only; other runs reduce it to read
       issues: write # scheduled runs only
