@@ -27,7 +27,7 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never \
     uv sync --locked --no-dev --no-install-project --compile-bytecode --no-cache \
-    && rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
+    && rm -f /usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl \
     && /usr/local/bin/python -m pip uninstall -y pip
 
 # Copy the rest of the application code

@@ -28,15 +28,15 @@ COPY ./pyproject.toml ./uv.lock ./
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never \
     uv sync --locked --no-dev --compile-bytecode --no-cache \
-    && rm -rf /usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl \
+    && rm -f /usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl \
     && /usr/local/bin/python -m pip uninstall -y pip
 
 CMD ["python", "enforcer_main.py"]
 
-# The image with uv and the dev group, for CI's tests: docker build --target test
+# The image with the dev group, for CI's tests: docker build --target test
 FROM app AS test
-COPY --from=uv /uv /usr/local/bin/uv
-RUN UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never uv sync --locked
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never uv sync --locked
 
 # The last stage is what a build without --target makes
 FROM app
