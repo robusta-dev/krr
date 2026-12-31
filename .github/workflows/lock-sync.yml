@@ -1,6 +1,6 @@
 name: Lock Sync
 
-# Pull requests and pushes to main check every uv.lock against the 7-day wait. The weekly run removes exclude-newer-package lines that are past their date.
+# Pull requests and pushes to main check every uv.lock against the 7-day wait. The weekly run proposes removing exclude-newer-package lines more than 7 days past their date: it pushes a branch and opens or updates an issue that links it, for a person to open the pull request.
 on:
   pull_request:
   push:
