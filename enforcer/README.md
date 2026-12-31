@@ -122,7 +122,7 @@ additionalEnvVars:
 ## Running Locally
 
 ### Prerequisites
-- Python 3.10+
+- Python 3.12
 - Access to a Kubernetes cluster
 - KRR recommendations data from Robusta UI
 
@@ -249,3 +249,19 @@ Check enforcer logs:
 ```bash
 kubectl logs -n krr-system deployment/krr-enforcer-krr-enforcer -f
 ```
+
+## Upgrading a dependency
+
+In this folder, with Python 3.12 and Poetry 1.8.5 (`pip install poetry==1.8.5`):
+
+1. Change the version:
+   - package with a version in `pyproject.toml`: `poetry add <package>@<version> --lock` (for a test package, add `--group dev`)
+   - any other package: `poetry update <package> --lock`
+2. Update the file the Docker image installs from: `poetry export -o requirements.txt`
+3. Test: `poetry install && poetry run pytest`
+
+Commit all the changed files. Don't edit `poetry.lock` or `requirements.txt` by hand. For a Dependabot pull request, do the same steps for its package on its branch.
+
+## Releasing
+
+Set `version` and `appVersion` in `helm/krr-enforcer/Chart.yaml` to the new version and merge to `main`. The `Enforcer Release` workflow tests the enforcer, then publishes the image and the chart under that version. A published version is not replaced; to change it, release a new one.
