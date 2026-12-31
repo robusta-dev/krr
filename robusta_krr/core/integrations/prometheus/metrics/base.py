@@ -201,7 +201,10 @@ class PrometheusMetric(BaseMetric):
         if self.filtering:
             result = self.filter_prom_jobs_results(result)
 
-        return {pod_result["metric"]["pod"]: np.array(pod_result["values"], dtype=np.float64) for pod_result in result}
+        data = {pod_result["metric"]["pod"]: np.array(pod_result["values"], dtype=np.float64) for pod_result in result}
+        # A single "NaN" sample would turn the whole workload's max or percentile into NaN.
+        data = {pod: values[~np.isnan(values[:, 1])] for pod, values in data.items()}
+        return {pod: values for pod, values in data.items() if len(values)}
 
     # --------------------- Filtering Jobs --------------------- #
 
