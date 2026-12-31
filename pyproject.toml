@@ -80,7 +80,7 @@ name = "grapheme"
 version = "0.6.0"
 
 [tool.uv.exclude-newer-package]
-prometrix = "2026-12-30T08:55:14Z"  # the default branch already ships 0.2.13
+prometrix = "2026-12-30T08:55:14Z"  # 0.2.13 raises its minimum urllib3 to 2.7.0 (CVE-2026-44431, CVE-2026-44432)
 
 [tool.uv.build-backend]
 module-root = ""

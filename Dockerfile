@@ -1,5 +1,6 @@
-# The tag is the floor of required-version in pyproject.toml: change both together
-FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+# The tag is the floor of required-version in pyproject.toml and the digest is that tag's: change
+# all three together
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # Use the official Python 3.12 slim image as the base image
 FROM python:3.12-slim AS builder
