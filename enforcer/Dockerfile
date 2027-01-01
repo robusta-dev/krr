@@ -20,13 +20,13 @@ WORKDIR /app/enforcer
 COPY ./*.py .
 COPY ./dal/ dal/
 COPY ./resources/ resources/
-COPY ./pyproject.toml ./uv.lock ./
-
 
 # Install the dependencies in uv.lock into /app/venv. Then drop the system pip, which vendors
 # setuptools 70.3.0 (CVE-2025-47273), and the copy that ensurepip bundles: the enforcer never
 # calls pip at runtime.
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
     UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never \
     uv sync --locked --no-dev --compile-bytecode --no-cache \
     && rm -f /usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl \
@@ -37,6 +37,8 @@ CMD ["python", "enforcer_main.py"]
 # The image with the dev group, for CI's tests: docker build --target test
 FROM app AS test
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
     UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never uv sync --locked
 
 # The last stage is what a build without --target makes

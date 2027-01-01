@@ -1,4 +1,4 @@
-# Only the paths the Dockerfile copies.
+# Only the paths the Dockerfile reads.
 *
 !*.py
 !dal/

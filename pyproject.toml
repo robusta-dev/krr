@@ -11,7 +11,7 @@ dependencies = [
     "typer[all]>=0.7.0,<0.8",
     "pydantic>=1.10.7,<2",
     "kubernetes>=26.1.0,<27",
-    # prometrix 0.2.13 needs prometheus-api-client 0.7; together they drop Pillow (CVE-2026-112390, fixed only in 13.0.0)
+    # prometrix 0.2.12 needs prometheus-api-client 0.7; together they drop Pillow (CVE-2026-112390 and 28 more, fixed only in 13.0.0)
     "prometheus-api-client>=0.7.0,<0.8",
     "numpy>=1.26.4,<1.27.0",
     "alive-progress>=3.1.2,<4",
@@ -80,7 +80,7 @@ name = "grapheme"
 version = "0.6.0"
 
 [tool.uv.exclude-newer-package]
-prometrix = "2026-12-30T08:55:14Z"  # CVE-2026-112390 (Pillow): 0.2.13 and prometheus-api-client 0.7 do not depend on it
+prometrix = "2026-12-30T08:55:14Z"  # prometrix 0.2.13 raises its minimum pydantic to 1.8.2 and its minimum urllib3 to 2.7.0. The versions already locked here meet both, so no other package changes.
 
 [tool.uv.build-backend]
 module-root = ""
