@@ -67,7 +67,8 @@ include_trailing_comma = true
 plugins = "numpy.typing.mypy_plugin,pydantic.mypy"
 
 [tool.uv]
-# The floor is the uv image tag in Dockerfile: change both together
+# The floor is the uv image tag in Dockerfile, pinned there with its digest, and uv_build under
+# [build-system] stays in its minor series: change all four together
 required-version = ">=0.14.0"
 exclude-newer = "7 days"
 # grapheme (via alive-progress) has no wheel: build it with the setuptools in uv.lock, which krr

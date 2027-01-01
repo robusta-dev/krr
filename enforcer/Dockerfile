@@ -17,10 +17,6 @@ RUN apk update && apk upgrade --no-cache \
 # Set the working directory
 WORKDIR /app/enforcer
 
-COPY ./*.py .
-COPY ./dal/ dal/
-COPY ./resources/ resources/
-
 # Install the dependencies in uv.lock into /app/venv. Then drop the system pip, which vendors
 # setuptools 70.3.0 (CVE-2025-47273), and the copy that ensurepip bundles: the enforcer never
 # calls pip at runtime.
@@ -31,6 +27,10 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     uv sync --locked --no-dev --compile-bytecode --no-cache \
     && rm -f /usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl \
     && /usr/local/bin/python -m pip uninstall -y pip
+
+COPY ./*.py .
+COPY ./dal/ dal/
+COPY ./resources/ resources/
 
 CMD ["python", "enforcer_main.py"]
 
