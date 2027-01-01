@@ -16,6 +16,8 @@ updates:
     directory: "/enforcer"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     ignore:
       # the uv image's tag is the floor of required-version in enforcer/pyproject.toml, and moves with it
       - dependency-name: "astral-sh/uv"
