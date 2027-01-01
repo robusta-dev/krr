@@ -81,7 +81,7 @@ name = "grapheme"
 version = "0.6.0"
 
 [tool.uv.exclude-newer-package]
-prometrix = "2026-12-30T08:55:14Z"  # prometrix 0.2.13 raises its minimum pydantic to 1.8.2 and its minimum urllib3 to 2.7.0. The versions already locked here meet both, so no other package changes.
+prometrix = "2026-12-30T08:55:14Z"  # 0.2.13 was already pinned before the 7-day wait was added
 
 [tool.uv.build-backend]
 module-root = ""

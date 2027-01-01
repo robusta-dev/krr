@@ -1,5 +1,5 @@
-# The tag is the floor of required-version in pyproject.toml, the digest is that tag's, and the
-# uv_build bound there is its minor series: change all four together
+# The tag is the floor of required-version in pyproject.toml and the digest is that tag's:
+# change the three together
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # Use the official Python 3.12 slim image as the base image
