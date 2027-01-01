@@ -1,0 +1,34 @@
+[project]
+name = "krr-enforcer"
+version = "0.0.0"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi==0.139.0",
+    "uvicorn==0.27.1",
+    "pydantic==2.13.4",
+    "starlette==1.10.0 ; python_version >= '3.11'",
+    "starlette==1.7.0 ; python_version < '3.11'",
+    "supabase==2.5",
+    "PyYAML==6.0.1",
+    "cachetools==5.3.3",
+    "prometheus-client==0.20.0",
+    "python-json-logger==3.3.0",
+    "kubernetes==26.1.0",
+    "pyasn1==0.6.5",
+    "urllib3==2.8.0",
+    # GHSA-6q48-6c7w-9gw2, via requests
+    "certifi>=2026.10.19",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-httpserver==1.2.0",
+]
+
+[tool.uv]
+package = false
+# The floor is the uv image tag in enforcer/Dockerfile, pinned there with its digest: change all
+# three together
+required-version = ">=0.14.0"
+exclude-newer = "7 days"

@@ -215,7 +215,7 @@ kubectl apply -f https://raw.githubusercontent.com/robusta-dev/krr/refs/heads/ma
 <details>
   <summary>From Source</summary>
 
-1. Make sure you have [Python 3.9](https://www.python.org/downloads/) (or greater) installed
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
 2. Clone the repo:
 
 ```sh
@@ -223,20 +223,20 @@ git clone https://github.com/robusta-dev/krr
 ```
 
 3. Navigate to the project root directory (`cd ./krr`)
-4. Install requirements:
+4. Install the dependencies:
 
 ```sh
-pip install -r requirements.txt
+uv sync --locked --no-dev
 ```
 
 5. Run the tool:
 
 ```sh
-python krr.py --help
+uv run --locked --no-dev krr.py --help
 ```
 
-Notice that using source code requires you to run as a python script, when installing with brew allows to run `krr`.
-All above examples show running command as `krr ...`, replace it with `python krr.py ...` if you are using a manual installation.
+From source, run the `krr.py` script rather than the `krr` entry point: the script adds the custom certificate set in `CERTIFICATE`.
+Examples in these docs run `krr ...` or `python krr.py ...`; with a manual installation, replace either with `uv run --locked --no-dev krr.py ...`.
 
 </details>
 
@@ -806,26 +806,21 @@ Look into the [examples](https://github.com/robusta-dev/krr/tree/main/examples) 
 
 _We use pytest to run tests._
 
-1. Install the project manually (see above)
-2. Navigate to the project root directory
-3. Install [poetry](https://python-poetry.org/docs/#installing-with-the-official-installer)
-4. Install dev dependencies:
+1. Clone the repo and navigate to the project root directory
+2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
+3. Install the project and its dev dependencies:
 
 ```sh
-poetry install --group dev
+uv sync --locked
 ```
 
-5. Install robusta_krr as editable dependency:
+4. Run the tests:
 
 ```sh
-pip install -e .
+uv run --locked pytest tests
 ```
 
-6. Run the tests:
-
-```sh
-poetry run pytest
-```
+To update the dependencies, run `uv lock --upgrade`. The enforcer is a separate uv project, so run it in `enforcer/` too. uv picks only versions released at least 7 days ago. To take a CVE fix sooner, add a line under `[tool.uv.exclude-newer-package]` in the project's `pyproject.toml` for the package, and for every dependency of it that is also too new, dated to the first whole second after the upload of the last file of the fix's release, with a comment naming the CVE on the same line. Then run `uv lock --upgrade-package <package>`.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

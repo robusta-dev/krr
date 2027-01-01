@@ -18,29 +18,26 @@ jobs:
       with:
         python-version: '3.12'
 
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        working-directory: enforcer # its pyproject.toml holds the required-version
+        resolution-strategy: lowest # the oldest uv that required-version allows
+
     - name: Install dependencies
       working-directory: enforcer
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install pytest==9.2.0 pytest-httpserver==1.2.0
-        pip check
+      run: uv sync --locked --python "$(which python)"
 
     - name: Test with pytest
       working-directory: enforcer
       run: |
-        pytest
-
-    - name: Build Docker image
-      run: docker build -t krr-enforcer:test enforcer
+        uv run --no-sync pytest
 
     - name: Test the Docker image
       run: |
-        pip install --target /tmp/testdeps --platform musllinux_1_2_x86_64 --python-version 3.12 --only-binary=:all: pytest==9.2.0 pytest-httpserver==1.2.0
+        docker build --target test -t krr-enforcer:test enforcer
         docker run --rm \
           -v "$PWD/enforcer/tests:/app/enforcer/tests:ro" \
           -v "$PWD/enforcer/pytest.ini:/app/enforcer/pytest.ini:ro" \
-          -v /tmp/testdeps:/testdeps:ro \
-          -e PYTHONPATH=/testdeps \
           krr-enforcer:test \
           python -m pytest -p no:cacheprovider

@@ -2,43 +2,14 @@ name: Lock Sync
 
 on:
   pull_request:
-    paths:
-      - 'pyproject.toml'
-      - 'poetry.lock'
-      - 'requirements.txt'
-      - '.github/release-requirements.txt'
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
 
 jobs:
-  check:
-
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-    - name: Set up Python
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-      with:
-        python-version: '3.12'
-
-    - name: Install Poetry
-      run: pip install poetry==1.8.5
-
-    - name: Check poetry.lock matches pyproject.toml
-      run: poetry check --lock
-
-    - name: Check requirements.txt matches poetry.lock
-      run: |
-        poetry config warnings.export false
-        diff -u \
-          <(poetry export -f requirements.txt --without-hashes | sed -E 's/\[[^]]*\]//; s/ *;.*//' | sort) \
-          <(grep -vE '^\s*(#|$)' requirements.txt | sed -E 's/\[[^]]*\]//; s/ *;.*//' | sort) \
-          || { echo "requirements.txt is out of sync with poetry.lock - regenerate it with 'poetry export'"; exit 1; }
-
-    - name: Check .github/release-requirements.txt matches poetry.lock
-      run: |
-        poetry config warnings.export false
-        diff -u \
-          <(poetry export -f requirements.txt) \
-          <(tail -n +4 .github/release-requirements.txt) \
-          || { echo ".github/release-requirements.txt is out of sync with poetry.lock - regenerate it with 'poetry export'"; exit 1; }
+  uv-lock:
+    uses: HolmesGPT/holmesgpt/.github/workflows/uv-lock.yaml@159e5512f1b2aaec6f9eca74b667ee80c8cd6846
+    permissions:
+      contents: write # scheduled runs only; other runs reduce it to read
+      issues: write # scheduled runs only

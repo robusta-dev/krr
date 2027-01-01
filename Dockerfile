@@ -1,3 +1,7 @@
+# The tag is the floor of required-version in pyproject.toml and the digest is that tag's:
+# change the three together
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
+
 # Use the official Python 3.12 slim image as the base image
 FROM python:3.12-slim AS builder
 ENV LANG=C.UTF-8
@@ -17,17 +21,15 @@ RUN apt-get update && \
 # Set the working directory
 WORKDIR /app
 
-COPY ./requirements.txt requirements.txt
-
-# Install the project dependencies, then drop pip: 26.2.1 (latest) vendors
-# urllib3 2.7.0 (CVE-2026-97687, CVE-2026-97689) and krr never calls pip at
-# runtime. One RUN so the upgraded pip never lands in an image layer.
-# The bundled pip 25.0.1 wheel carries CVE-2025-8869, CVE-2026-3219/6357/8643.
-RUN pip install --no-cache-dir --upgrade pip \
-    && python -m ensurepip --upgrade \
-    && rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl \
-    && pip install --no-cache-dir -r requirements.txt \
-    && pip uninstall -y pip
+# Install the dependencies in uv.lock into /app/venv, on the image's Python. Then drop
+# the system pip and the copy that ensurepip bundles: krr never calls pip at runtime.
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    UV_PROJECT_ENVIRONMENT=/app/venv UV_PYTHON_DOWNLOADS=never \
+    uv sync --locked --no-dev --no-install-project --compile-bytecode --no-cache \
+    && rm -f /usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl \
+    && /usr/local/bin/python -m pip uninstall -y pip
 
 # Copy the rest of the application code
 COPY ./krr.py krr.py
@@ -64,5 +66,5 @@ RUN rm -rf /var/lib/apt/lists/* \
     && bash -c 'echo bash-ok' \
     && echo "purge verified"
 
-# Run the application using 'poetry run krr simple'
+# Run 'krr simple'
 CMD ["python", "krr.py", "simple"]

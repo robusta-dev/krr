@@ -1,9 +1,10 @@
-# Only the paths the Dockerfile copies.
+# Only the paths the Dockerfile reads.
 *
 !*.py
 !dal/
 !resources/
-!requirements.txt
+!pyproject.toml
+!uv.lock
 **/__pycache__
 **/*.pyc
 **/.DS_Store

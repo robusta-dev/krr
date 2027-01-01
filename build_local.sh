@@ -2,12 +2,9 @@
 rm -rf build
 rm -rf dist
 
-# Active venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pip install pyinstaller
+uv sync --locked --no-dev --group build --no-install-project
 
 # Build
-pyinstaller krr.py
+uv run --no-sync pyinstaller krr.py
 cd dist
 zip -r "krr-macos-v1.1.0.zip" krr
